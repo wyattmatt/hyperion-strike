@@ -39,7 +39,7 @@ Dodge bullet patterns, graze close calls for energy, chain kills into a combo mu
 git clone https://github.com/wyattmatt/hyperion-strike.git
 ```
 
-1. Open `hyperion_strike/hyperion_strike.pde` in the Processing IDE.
+1. Open `hyperion-strike/hyperion-strike.pde` in the Processing IDE.
 2. Press **Run** (▶).
 
 The window is 540 × 720 and runs at 60 fps.
