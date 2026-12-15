@@ -231,7 +231,7 @@ Balance lives in a few tables near the top of each section:
 
 | Problem | Fix |
 |---|---|
-| Processing says the name is "not a valid name for sketch code" | Sketch names can't contain hyphens. Use `hyperion_strike`, and make sure the folder and `.pde` names match. |
+| Processing says the name is "not a valid name for sketch code" | Sketch names can't contain hyphens. Use `hyperion-strike`, and make sure the folder and `.pde` names match. |
 | Magenta/black checkered squares instead of sprites | The sprites weren't found. Keep the `assets` folder next to the `.pde` file (a `data` folder works too). The console prints `Missing sprite: <file>` for each one. |
 | No sound | Check the console for `Sound disabled`. It means Java couldn't open an audio device. Press `M` to toggle sound. |
 | Game pauses by itself | It auto-pauses when the window loses focus. Click the window and press `P` or click to resume. |
