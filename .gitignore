@@ -1,0 +1,10 @@
+# local high score written by the game
+hyperion_strike/highscore.txt
+
+# Processing export output
+**/applet/
+**/application.*/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
