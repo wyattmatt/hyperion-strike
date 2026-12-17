@@ -205,7 +205,7 @@ Beat stage 5 and the invasion **returns stronger**: you keep going into **Loop 2
 
 ```
 hyperion-strike/
-├── index.html                  # web version entry point (GitHub Pages serves this)
+├── index.html                  # web version entry point
 ├── js/
 │   ├── game.js                 # the game, ported to p5.js, plus the browser layer
 │   └── p5.min.js               # p5.js 1.9.4, bundled so the site works offline
@@ -263,17 +263,6 @@ Balance lives in a few tables near the top of each section, with the same names 
 | Window size and sprite scale | `W`, `H`, `K` |
 
 If you change gameplay, make the same change in both `hyperion_strike.pde` and `js/game.js` to keep the versions in step.
-
----
-
-## Publishing your own copy on GitHub Pages
-
-1. Push this repository to GitHub.
-2. Go to **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, select the `main` branch and the `/ (root)` folder, and save.
-4. After a minute or so the game is live at `https://<your-username>.github.io/<repository-name>/`.
-
-Everything the site needs (`index.html`, `js/`, `assets/`) is already in the repository root.
 
 ---
 
