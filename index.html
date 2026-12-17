@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Hyperion Strike — retro arcade shoot 'em up</title>
+  <meta name="description" content="A retro vertical arcade shoot 'em up. Five ships, five stages, five bosses and endless loops. Play it in your browser — keyboard, mouse or touch.">
+  <meta name="theme-color" content="#05070f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hyperion Strike">
+  <meta property="og:description" content="A retro vertical arcade shoot 'em up — play it in your browser.">
+  <meta property="og:image" content="https://wyattmatt.github.io/hyperion-strike/docs/screenshots/title.png">
+  <link rel="icon" type="image/png" href="assets/player_dart_blue.png">
+  <style>
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #05070f; color: #8fa3bf;
+      font-family: Consolas, "DejaVu Sans Mono", Menlo, "Courier New", monospace;
+      -webkit-user-select: none; user-select: none;
+      -webkit-tap-highlight-color: transparent; touch-action: none;
+    }
+    #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+    #game { position: relative; line-height: 0; }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      box-shadow: 0 0 0 2px #1a2c54, 0 0 40px rgba(78, 168, 232, .18);
+      background: #070b1e;
+    }
+    #loading {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: #ffcd4c; font-size: 22px; letter-spacing: 4px; line-height: 1.2; min-width: 320px; min-height: 420px;
+    }
+    #foot { font-size: 12px; line-height: 1.5; padding: 6px 10px 4px; text-align: center; opacity: .75; }
+    #foot a { color: #4ea8e8; text-decoration: none; }
+    #foot a:hover { text-decoration: underline; }
+    #foot b { color: #ffcd4c; font-weight: normal; }
+    @media (max-height: 700px), (pointer: coarse) { #foot { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="game"><div id="loading">LOADING<span id="pct"></span></div></div>
+    <div id="foot">
+      <b>Move</b> arrows/WASD or mouse &middot; <b>Fire</b> space or left click &middot; <b>Focus</b> shift &middot;
+      <b>Skill</b> X or right click &middot; <b>Pause</b> P &middot; <b>Mute</b> M &middot; <b>Fullscreen</b> F<br>
+      Touch: drag to steer &amp; auto-fire, tap the ring for your skill &middot;
+      <a href="https://github.com/wyattmatt/hyperion-strike">source on GitHub</a> &middot; MIT
+    </div>
+  </div>
+  <noscript><p style="color:#fff;text-align:center">Hyperion Strike needs JavaScript enabled.</p></noscript>
+  <script src="js/p5.min.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

@@ -1,7 +1,10 @@
 # Hyperion Strike
 
-**A retro vertical arcade shoot 'em up for [Processing](https://processing.org/) — five ships, five stages, five bosses, and endless harder loops.**
+**A retro vertical arcade shoot 'em up — five ships, five stages, five bosses, and endless harder loops. Play it in your browser or run it in [Processing](https://processing.org/).**
 
+[![Play online](https://img.shields.io/badge/%E2%96%B6%20PLAY%20ONLINE-wyattmatt.github.io%2Fhyperion--strike-ffcd4c?style=for-the-badge&labelColor=1a2c54)](https://wyattmatt.github.io/hyperion-strike/)
+
+![p5.js](https://img.shields.io/badge/p5.js-1.9-ed225d)
 ![Processing 4](https://img.shields.io/badge/Processing-4-1a2c54?logo=processingfoundation&logoColor=white)
 ![Genre](https://img.shields.io/badge/genre-shmup-df2540)
 ![License: MIT](https://img.shields.io/badge/license-MIT-79b359)
@@ -12,7 +15,7 @@
   <img src="docs/screenshots/boss.png" width="30%" alt="Boss fight against the Mothership">
 </p>
 
-Dodge bullet patterns, graze close calls for energy, chain kills into a combo multiplier, and unleash a ship-specific super skill to turn a fight around. Everything is drawn from a single 16×16 pixel-art sprite set and scaled up with crisp nearest-neighbour rendering, and the sound effects are synthesized in code, so there are **no audio files and no external libraries** to install.
+Dodge bullet patterns, graze close calls for energy, chain kills into a combo multiplier, and unleash a ship-specific super skill to turn a fight around. Everything is drawn from a single 16×16 pixel-art sprite set and scaled up with crisp nearest-neighbour rendering, and the sound effects are synthesized in code, so there are **no audio files and nothing to install** to play the web version.
 
 > **Note:** the game's working title in the code, the title screen and the window bar is still *Starfield Defender*.
 
@@ -20,29 +23,48 @@ Dodge bullet patterns, graze close calls for energy, chain kills into a combo mu
 
 ## Highlights
 
+- **Play anywhere:** in any modern browser (keyboard, mouse **or touch**), or as a Processing sketch. Both versions share the same sprites and the same gameplay.
 - **5 playable ships**, each with its own 5-level weapon *and* its own skill.
 - **5 stages** with their own enemy mix, background palette and hazards, each ending in a **three-phase boss**.
 - **10 enemy types** with distinct movement and bullet patterns, plus tanky elites mid-stage.
 - **Classic shmup feel:** a tiny 4 px hitbox, a slow *focus* mode that reveals it, graze bonuses and a combo multiplier up to **x8**.
 - **A full set of pickups:** weapon upgrades, wingman drones, shields, spiky armor, invincibility, extra lives, and more.
 - **3 difficulties** and **endless loops** after you save the galaxy.
-- **Keyboard and mouse** support, with auto-pause when the window loses focus.
-- **Persistent high score** saved next to the sketch.
+- **Auto-pause** when the window or tab loses focus.
+- **Persistent high score**, saved in your browser (web) or next to the sketch (Processing).
 
 ---
 
-## Quick start
+## Play
 
-**Requirements:** [Processing 4](https://processing.org/download) (Java mode). Nothing else.
+### In your browser
+
+**▶ <https://wyattmatt.github.io/hyperion-strike/>**
+
+Works on desktop and on phones and tablets. Click or press any key on the title screen to start. Browsers keep the game silent until your first key press or tap, so the sound starts then.
+
+### Run the web version locally
+
+The web version is plain static files, so any local web server works:
 
 ```bash
 git clone https://github.com/wyattmatt/hyperion-strike.git
+cd hyperion-strike
+python3 -m http.server 8000      # or: npx serve
 ```
+
+Then open <http://localhost:8000>.
+
+> Opening `index.html` straight from disk also works, but browsers block some pixel effects on `file://` pages, so the white hit-flash on sprites is skipped. Use a local server for the full look.
+
+### Run it in Processing
+
+**Requirements:** [Processing 4](https://processing.org/download) (Java mode). No libraries needed.
 
 1. Open `hyperion_strike/hyperion_strike.pde` in the Processing IDE.
 2. Press **Run** (▶).
 
-The window is 540 × 720 and runs at 60 fps.
+The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from the shared top-level `assets/` folder.
 
 > **Keep the sketch name as `hyperion_strike`.** Processing only accepts sketch names made of letters, digits and underscores, so a hyphenated name like `hyperion-strike.pde` will not open. The folder name and the `.pde` file name must also match.
 
@@ -50,18 +72,19 @@ The window is 540 × 720 and runs at 60 fps.
 
 ## Controls
 
-| Action | Keyboard | Mouse |
-|---|---|---|
-| Move | Arrow keys / `WASD` | Move the pointer — the ship follows it |
-| Fire | `Space` / `Z` / `J` (hold) | Left click (hold) |
-| Focus (slow + show hitbox) | `Shift` / `C` (hold) | — |
-| Skill (when the ring is full) | `X` / `K` | Right click |
-| Pause | `P` / `Esc` | Middle click |
-| Resume | `P` / `Esc` | Any click |
-| Quit to title (while paused) | `Q` | — |
-| Mute sound | `M` | — |
+| Action | Keyboard | Mouse | Touch |
+|---|---|---|---|
+| Move | Arrow keys / `WASD` | Move the pointer — the ship follows it | Drag — the ship floats just above your finger |
+| Fire | `Space` / `Z` / `J` (hold) | Left click (hold) | Automatic while a finger is down |
+| Focus (slow + show hitbox) | `Shift` / `C` (hold) | — | — |
+| Skill (when the ring is full) | `X` / `K` | Right click | Tap the skill ring (bottom-right) |
+| Pause | `P` / `Esc` | Middle click | Tap the pause icon (top-left) |
+| Resume | `P` / `Esc` | Any click | Tap anywhere |
+| Quit to title (while paused) | `Q` | — | — |
+| Mute sound | `M` | — | — |
+| Fullscreen *(web only)* | `F` | — | — |
 
-**Title screen:** `←` / `→` (or `1`–`5`) pick a ship, `↑` / `↓` pick the difficulty, `Enter` starts. You can also click the ships, the difficulty row, or anywhere else to start.
+**Title screen:** `←` / `→` (or `1`–`5`) pick a ship, `↑` / `↓` pick the difficulty, `Enter` starts. You can also click or tap the ships, the difficulty row, or anywhere else to start.
 
 Keyboard and mouse can be mixed. Moving the mouse switches to mouse steering, and pressing a movement key switches back.
 
@@ -74,7 +97,7 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 - **Hitbox:** your real hitbox is only a few pixels wide. Hold **Focus** to slow down and see it.
 - **Graze:** flying close to a bullet without being hit gives bonus score and charges your skill.
 - **Combo:** every kill extends a 2.5 s combo timer. The multiplier is `1 + combo / 5`, capped at **x8**. Getting hit resets it.
-- **Skill energy:** the ring in the bottom-right fills from kills, grazes, damage dealt to bosses and Energy pickups. When it is full, press the skill key.
+- **Skill energy:** the ring in the bottom-right fills from kills, grazes, damage dealt to bosses and Energy pickups. When it is full, use your skill.
 - **Weapon level:** weapon pickups raise your weapon from level 1 to 5. Losing a life drops it by one level.
 - **Lives and hull:** each life has a number of hearts (hull). Run out of hearts and you lose a life, then respawn with 3.5 s of invulnerability.
 
@@ -161,7 +184,7 @@ Blinking enemies always drop one. Ordinary kills sometimes drop coins.
 - Grazing a bullet is worth 10 points, and collecting coins helps keep your combo alive.
 - Boss defeat gives a bonus of `5,000 + 2,500 × stage`, plus **1,000 per remaining heart** and a **10,000 no-damage bonus** if you took no hits in the stage.
 - You earn an **extra life** at 30,000 points, at 100,000, and then every 100,000.
-- The high score is stored in `highscore.txt` next to the sketch. Delete the file to reset it.
+- The high score is stored in your browser's local storage (web version) or in `highscore.txt` next to the sketch (Processing version). Clear your site data or delete the file to reset it.
 
 ---
 
@@ -182,15 +205,22 @@ Beat stage 5 and the invasion **returns stronger**: you keep going into **Loop 2
 
 ```
 hyperion-strike/
+├── index.html                  # web version entry point (GitHub Pages serves this)
+├── js/
+│   ├── game.js                 # the game, ported to p5.js, plus the browser layer
+│   └── p5.min.js               # p5.js 1.9.4, bundled so the site works offline
+├── assets/                     # ~290 PNG sprites shared by both versions
 ├── hyperion_strike/
-│   ├── hyperion_strike.pde   # the entire game (single sketch file)
-│   └── assets/               # ~290 PNG sprites (16×16 base grid, 32×32 bosses)
+│   └── hyperion_strike.pde     # the Processing version (single sketch file)
 ├── docs/
-│   └── screenshots/          # images used in this README
+│   └── screenshots/            # images used in this README
+├── .nojekyll
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
+
+### The Processing sketch
 
 `hyperion_strike.pde` is organised into clearly marked sections:
 
@@ -203,9 +233,26 @@ hyperion-strike/
 | Bosses | The five boss fights and the lightning hazards |
 | Effects, HUD, screens | Particles, parallax stars, HUD, overlays, title screen |
 
+### The web version
+
+`js/game.js` is a direct port of the Processing sketch: same classes, same functions, same balance tables. It is laid out in three parts:
+
+1. **Asset manifest** — the list of sprites to load.
+2. **Game logic** — the Processing code translated to JavaScript (sections as above).
+3. **Browser layer** (bottom of the file) — everything that differs on the web:
+
+| Concern | Web implementation |
+|---|---|
+| Sprites | Loaded as images, upscaled with canvas `drawImage` (smoothing off) into cached canvases |
+| Sound | Web Audio API; the same waveforms are synthesized into buffers on the first key press, click or tap |
+| Input | `keydown`/`keyup` through p5, plus Pointer Events for mouse, pen and multi-touch |
+| High score | `localStorage` |
+| Sizing | The 540×720 canvas is scaled to fit the window with crisp pixels; `F` toggles fullscreen |
+| Focus | Auto-pauses on window blur or when the tab is hidden |
+
 ### Tweaking the game
 
-Balance lives in a few tables near the top of each section:
+Balance lives in a few tables near the top of each section, with the same names in both versions:
 
 | What | Where |
 |---|---|
@@ -215,13 +262,26 @@ Balance lives in a few tables near the top of each section:
 | Boss health | `BOSS_HP` |
 | Window size and sprite scale | `W`, `H`, `K` |
 
+If you change gameplay, make the same change in both `hyperion_strike.pde` and `js/game.js` to keep the versions in step.
+
+---
+
+## Publishing your own copy on GitHub Pages
+
+1. Push this repository to GitHub.
+2. Go to **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, select the `main` branch and the `/ (root)` folder, and save.
+4. After a minute or so the game is live at `https://<your-username>.github.io/<repository-name>/`.
+
+Everything the site needs (`index.html`, `js/`, `assets/`) is already in the repository root.
+
 ---
 
 ## How it works
 
 - **Pixel-perfect rendering.** Sprites are upscaled once at load time with a nearest-neighbour filter, so drawing a frame is just fast, unscaled blits. White "hit flash" and "ghost" variants are pre-baked the same way.
 - **Procedural background.** Each stage's nebula is generated from looping noise, quantized to a few colour bands and ordered-dithered for a retro look, then scrolled seamlessly.
-- **Synthesized audio.** Short square, pulse, triangle and noise waveforms are generated at start-up and played through `javax.sound.sampled`. If the machine has no usable audio device the game simply runs silently.
+- **Synthesized audio.** Short square, pulse, triangle and noise waveforms are generated at start-up. Processing plays them through `javax.sound.sampled` and the browser through Web Audio. If no audio device is available the game simply runs silently.
 - **Scripted stages.** Each stage's waves are generated up front from formation patterns such as rows, columns, V shapes, side sweeps, hover groups, chasers and loops, then sorted by time and spawned on schedule.
 - **Frame-based timing.** All timers are counted in frames at 60 fps, and impactful moments use brief hit-stop and screen shake for weight.
 
@@ -231,11 +291,14 @@ Balance lives in a few tables near the top of each section:
 
 | Problem | Fix |
 |---|---|
-| Processing says the name is "not a valid name for sketch code" | Sketch names can't contain hyphens. Use `hyperion_strike`, and make sure the folder and `.pde` names match. |
-| Magenta/black checkered squares instead of sprites | The sprites weren't found. Keep the `assets` folder next to the `.pde` file (a `data` folder works too). The console prints `Missing sprite: <file>` for each one. |
-| No sound | Check the console for `Sound disabled`. It means Java couldn't open an audio device. Press `M` to toggle sound. |
-| Game pauses by itself | It auto-pauses when the window loses focus. Click the window and press `P` or click to resume. |
+| Web page is stuck on "LOADING" or blank | Open the browser's developer console. Make sure the `js/` and `assets/` folders are deployed next to `index.html`, then hard-refresh (`Ctrl+Shift+R`). |
+| No sound in the browser | Browsers stay silent until the first key press or tap, so press any key. Also check that `M` hasn't muted the game and the tab isn't muted. |
+| No white hit-flash when opening `index.html` from disk | Browser security on `file://` pages. Use a local web server (see above); the game itself plays fine. |
+| Game pauses by itself | It auto-pauses when the window or tab loses focus. Click or press `P` to resume. |
 | Controls stick after Alt-Tab | Press and release the key again. Focus loss releases all keys. |
+| Processing says the name is "not a valid name for sketch code" | Sketch names can't contain hyphens. Use `hyperion_strike`, and make sure the folder and `.pde` names match. |
+| Magenta/black checkered squares instead of sprites | The sprites weren't found. Keep the top-level `assets` folder in place (the Processing sketch also accepts an `assets` or `data` folder next to the `.pde`). The console prints `Missing sprite: <file>` for each one. |
+| No sound in Processing | Check the console for `Sound disabled`. It means Java couldn't open an audio device. |
 
 ---
 
@@ -244,3 +307,5 @@ Balance lives in a few tables near the top of each section:
 The source code is released under the [MIT License](LICENSE).
 
 The sprite artwork in `assets/` is not part of that code and keeps whatever license its original author specified.
+
+The web version bundles [p5.js](https://p5js.org/) (`js/p5.min.js`), which is licensed under the [GNU LGPL v2.1](https://github.com/processing/p5.js/blob/main/license.txt) and is used here unmodified.

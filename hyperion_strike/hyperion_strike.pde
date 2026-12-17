@@ -2,8 +2,8 @@
 //   S T A R F I E L D   D E F E N D E R
 //   A retro vertical arcade shoot 'em up for Processing 4 (Java mode)
 //
-//   Put the PNG sprites next to this file, in an "assets" folder, or in a
-//   "data" subfolder, then press Run.
+//   The PNG sprites are looked up in the repository's shared "assets" folder
+//   (../assets), or an "assets" / "data" folder next to this file, then press Run.
 //
 //   CONTROLS
 //     Move ........ Arrow keys / WASD
@@ -456,6 +456,7 @@ PImage rawImg(String file) {
   if (!f.exists()) f = new File(sketchPath("assets/" + file));
   if (!f.exists()) f = new File(dataPath(file));
   if (!f.exists()) f = new File(dataPath("assets/" + file));
+  if (!f.exists()) f = new File(sketchPath("../assets/" + file));
   if (f.exists()) im = loadImage(f.getAbsolutePath());
   if (im == null || im.width <= 0) {
     // placeholder: the game keeps running even if a sprite is missing
