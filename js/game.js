@@ -3135,8 +3135,8 @@ function waveText(s, cx, y, sz, cols) {
 
 function drawTitle() {
   let cols = [ C_YELLOW, C_ORANGE, C_PINK, C_BLUE, C_WHITE ];
-  waveText("STARFIELD", W / 2, 100, 62, cols);
-  waveText("DEFENDER", W / 2, 162, 54, cols);
+  waveText("HYPERION", W / 2, 100, 62, cols);
+  waveText("STRIKE", W / 2, 162, 54, cols);
   txt("A RETRO ARCADE SHOOT 'EM UP", W / 2, 210, 13, C_GRAY, CENTER);
 
   // ship carousel
@@ -3180,7 +3180,7 @@ function drawTitle() {
 //   Everything below replaces the Processing-specific parts of the game:
 //   asset loading, sprite scaling, colours, sound, input, canvas fitting, boot.
 // =============================================================================
-const FONT_STACK = 'Consolas, "DejaVu Sans Mono", Menlo, "Courier New", monospace';
+const FONT_STACK = 'Consolas,Menlo,monospace'; // no spaces: p5 would quote the whole list and the browser would ignore it
 let fnt = FONT_STACK;
 let bg = null;
 const TOUCH_OFFSET = 70;                      // ship floats this far above a finger

@@ -99,7 +99,7 @@ void settings() {
 }
 
 void setup() {
-  surface.setTitle("Starfield Defender");
+  surface.setTitle("Hyperion Strike");
   frameRate(60);
   imageMode(CENTER);
   noStroke();
@@ -2710,8 +2710,8 @@ void waveText(String s, float cx, float y, float sz, int[] cols) {
 
 void drawTitle() {
   int[] cols = { C_YELLOW, C_ORANGE, C_PINK, C_BLUE, C_WHITE };
-  waveText("STARFIELD", W / 2, 100, 62, cols);
-  waveText("DEFENDER", W / 2, 162, 54, cols);
+  waveText("HYPERION", W / 2, 100, 62, cols);
+  waveText("STRIKE", W / 2, 162, 54, cols);
   txt("A RETRO ARCADE SHOOT 'EM UP", W / 2, 210, 13, C_GRAY, CENTER);
 
   // ship carousel

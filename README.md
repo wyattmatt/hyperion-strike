@@ -17,10 +17,6 @@
 
 Dodge bullet patterns, graze close calls for energy, chain kills into a combo multiplier, and unleash a ship-specific super skill to turn a fight around. Everything is drawn from a single 16×16 pixel-art sprite set and scaled up with crisp nearest-neighbour rendering, and the sound effects are synthesized in code, so there are **no audio files and nothing to install** to play the web version.
 
-> **Note:** the game's working title in the code, the title screen and the window bar is still *Starfield Defender*.
-
----
-
 ## Highlights
 
 - **Play anywhere:** in any modern browser (keyboard, mouse **or touch**), or as a Processing sketch. Both versions share the same sprites and the same gameplay.
@@ -32,8 +28,6 @@ Dodge bullet patterns, graze close calls for energy, chain kills into a combo mu
 - **3 difficulties** and **endless loops** after you save the galaxy.
 - **Auto-pause** when the window or tab loses focus.
 - **Persistent high score**, saved in your browser (web) or next to the sketch (Processing).
-
----
 
 ## Play
 
@@ -68,8 +62,6 @@ The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from t
 
 > **Keep the sketch name as `hyperion_strike`.** Processing only accepts sketch names made of letters, digits and underscores, so a hyphenated name like `hyperion-strike.pde` will not open. The folder name and the `.pde` file name must also match.
 
----
-
 ## Controls
 
 | Action | Keyboard | Mouse | Touch |
@@ -87,8 +79,6 @@ The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from t
 **Title screen:** `←` / `→` (or `1`–`5`) pick a ship, `↑` / `↓` pick the difficulty, `Enter` starts. You can also click or tap the ships, the difficulty row, or anywhere else to start.
 
 Keyboard and mouse can be mixed. Moving the mouse switches to mouse steering, and pressing a movement key switches back.
-
----
 
 ## How to play
 
@@ -113,8 +103,6 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 | Bottom centre | Weapon level pips and active power-up icons with timers |
 | Bottom right | Skill energy ring |
 
----
-
 ## Ships
 
 | Ship | Weapon | Skill | Hull | Speed | Power |
@@ -124,8 +112,6 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 | **ROCKET** | Heavy shots, plus **homing missiles** from level 2 | **Missile Barrage** — 16 homing missiles | 4 ♥ | ★★★ | ★★★ |
 | **AEGIS** | Dual plasma cannons, plus permanent **drones** at levels 3 and 5 | **Spiky Shield** — 5 s of invulnerable razor armor | 6 ♥ | ★★ | ★★★ |
 | **ORBIT** | **Piercing** laser needles, up to 5 at once, with a larger coin magnet | **Gravity Nova** — a shockwave that wipes bullets and hurts everything on screen | 3 ♥ | ★★★★ | ★★★★★ |
-
----
 
 ## Stages and bosses
 
@@ -156,8 +142,6 @@ Each boss has **three phases**. At 66% and 33% health it raises a brief shield a
 
 Asteroids drift through every stage. They block shots, hurt on contact, and split into smaller rocks when destroyed.
 
----
-
 ## Power-ups
 
 Blinking enemies always drop one. Ordinary kills sometimes drop coins.
@@ -176,8 +160,6 @@ Blinking enemies always drop one. Ordinary kills sometimes drop coins.
 | Coins | 50 / 100 / 250 points (bronze / silver / gold) |
 | Ore, Jewels | 300 / 1,000 points (jewels drop from bosses) |
 
----
-
 ## Scoring
 
 - Kills score `base points × combo multiplier`.
@@ -185,8 +167,6 @@ Blinking enemies always drop one. Ordinary kills sometimes drop coins.
 - Boss defeat gives a bonus of `5,000 + 2,500 × stage`, plus **1,000 per remaining heart** and a **10,000 no-damage bonus** if you took no hits in the stage.
 - You earn an **extra life** at 30,000 points, at 100,000, and then every 100,000.
 - The high score is stored in your browser's local storage (web version) or in `highscore.txt` next to the sketch (Processing version). Clear your site data or delete the file to reset it.
-
----
 
 ## Difficulty and loops
 
@@ -198,8 +178,6 @@ Blinking enemies always drop one. Ordinary kills sometimes drop coins.
 | Fire rate | ×0.75 | ×1.0 | ×1.3 |
 
 Beat stage 5 and the invasion **returns stronger**: you keep going into **Loop 2**, **3** and beyond. Each loop adds enemy health, faster and denser bullets, and shorter gaps between waves. Stages also ramp up slightly within a loop.
-
----
 
 ## Project structure
 
@@ -216,7 +194,7 @@ hyperion-strike/
 │   └── screenshots/            # images used in this README
 ├── .nojekyll
 ├── .gitignore
-├── LICENSE
+├── LICENSE.txt
 └── README.md
 ```
 
@@ -264,8 +242,6 @@ Balance lives in a few tables near the top of each section, with the same names 
 
 If you change gameplay, make the same change in both `hyperion_strike.pde` and `js/game.js` to keep the versions in step.
 
----
-
 ## How it works
 
 - **Pixel-perfect rendering.** Sprites are upscaled once at load time with a nearest-neighbour filter, so drawing a frame is just fast, unscaled blits. White "hit flash" and "ghost" variants are pre-baked the same way.
@@ -273,8 +249,6 @@ If you change gameplay, make the same change in both `hyperion_strike.pde` and `
 - **Synthesized audio.** Short square, pulse, triangle and noise waveforms are generated at start-up. Processing plays them through `javax.sound.sampled` and the browser through Web Audio. If no audio device is available the game simply runs silently.
 - **Scripted stages.** Each stage's waves are generated up front from formation patterns such as rows, columns, V shapes, side sweeps, hover groups, chasers and loops, then sorted by time and spawned on schedule.
 - **Frame-based timing.** All timers are counted in frames at 60 fps, and impactful moments use brief hit-stop and screen shake for weight.
-
----
 
 ## Troubleshooting
 
@@ -289,11 +263,9 @@ If you change gameplay, make the same change in both `hyperion_strike.pde` and `
 | Magenta/black checkered squares instead of sprites | The sprites weren't found. Keep the top-level `assets` folder in place (the Processing sketch also accepts an `assets` or `data` folder next to the `.pde`). The console prints `Missing sprite: <file>` for each one. |
 | No sound in Processing | Check the console for `Sound disabled`. It means Java couldn't open an audio device. |
 
----
-
 ## License
 
-The source code is released under the [MIT License](LICENSE).
+The source code is released under the [MIT License](LICENSE.txt).
 
 The sprite artwork in `assets/` is not part of that code and keeps whatever license its original author specified.
 
