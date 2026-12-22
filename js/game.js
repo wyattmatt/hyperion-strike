@@ -576,7 +576,14 @@ function startStage(s) {
   if (player != null) player.stageReset();
 }
 
+// collect every pickup still on screen (used when leaving a cleared stage)
+function collectAllPickups() {
+  if (player == null || !player.alive) return;
+  for (let i = 0; i < pickups.length; i++) if (!pickups[i].dead) pickups[i].collect();
+}
+
 function nextStage() {
+  collectAllPickups();
   if (stage % 5 == 0 && loopNo == 0) {
     state = ST_WIN; stateT = 0;
     saveHiScore();
@@ -1177,7 +1184,7 @@ class Player {
     this.x = constrain(this.x + dx * s, 24, W - 24);
     this.y = constrain(this.y + dy * s, 90, H - 30);
     if (mouseMode) {                       // ship chases the mouse pointer
-      let cap = s * 2.4;
+      let cap = kFocus ? s * 2.4 : 80;       // follow the pointer almost 1:1; Focus keeps it slow and precise
       this.x = constrain(this.x + constrain(ptr.x - this.x, -cap, cap), 24, W - 24);
       this.y = constrain(this.y + constrain(ptr.y - ptr.oy - this.y, -cap, cap), 90, H - 30);
     }
@@ -2198,9 +2205,10 @@ class Pickup {
     if (player != null && player.alive) {
       let mr = this.isItem() ? 46 : (player.type == 4 ? 150 : 92);
       let d2 = dist2(this.x, this.y, player.x, player.y);
-      if (d2 < mr * mr && this.age > 14) {
+      let sweep = (state == ST_CLEAR);       // boss down: vacuum up everything on screen
+      if ((sweep || d2 < mr * mr) && this.age > 14) {
         let d = sqrt(d2) + 0.001;
-        let pull = 6.5;
+        let pull = sweep ? min(d, 9 + stateT * 0.12) : 6.5;
         this.x += (player.x - this.x) / d * pull;
         this.y += (player.y - this.y) / d * pull;
       }

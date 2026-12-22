@@ -258,7 +258,14 @@ void startStage(int s) {
   if (player != null) player.stageReset();
 }
 
+// collect every pickup still on screen (used when leaving a cleared stage)
+void collectAllPickups() {
+  if (player == null || !player.alive) return;
+  for (int i = 0; i < pickups.size(); i++) if (!pickups.get(i).dead) pickups.get(i).collect();
+}
+
 void nextStage() {
+  collectAllPickups();
   if (stage % 5 == 0 && loopNo == 0) {
     state = ST_WIN; stateT = 0;
     saveHiScore();
@@ -989,7 +996,7 @@ class Player {
     x = constrain(x + dx * s, 24, W - 24);
     y = constrain(y + dy * s, 90, H - 30);
     if (mouseMode) {                       // ship chases the mouse pointer
-      float cap = s * 2.4;
+      float cap = kFocus ? s * 2.4 : 80;   // follow the pointer almost 1:1; Focus keeps it slow and precise
       x = constrain(x + constrain(mouseX - x, -cap, cap), 24, W - 24);
       y = constrain(y + constrain(mouseY - y, -cap, cap), 90, H - 30);
     }
@@ -1894,9 +1901,10 @@ class Pickup {
     if (player != null && player.alive) {
       float mr = isItem() ? 46 : (player.type == 4 ? 150 : 92);
       float d2 = dist2(x, y, player.x, player.y);
-      if (d2 < mr * mr && age > 14) {
+      boolean sweep = (state == ST_CLEAR);   // boss down: vacuum up everything on screen
+      if ((sweep || d2 < mr * mr) && age > 14) {
         float d = sqrt(d2) + 0.001;
-        float pull = 6.5;
+        float pull = sweep ? min(d, 9 + stateT * 0.12) : 6.5;
         x += (player.x - x) / d * pull;
         y += (player.y - y) / d * pull;
       }
