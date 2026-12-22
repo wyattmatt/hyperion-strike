@@ -280,7 +280,7 @@ void gameOver() {
   saveHiScore();
 }
 
-void togglePause() { paused = !paused; sfx(SF_MENU); }
+void togglePause() { paused = !paused; pauseSel = 0; sfx(SF_MENU); }
 
 // -------------------------------------------------------------------- input
 void readKeys() {
@@ -316,42 +316,33 @@ void focusLost() {
 }
 
 void onKeyDown(int c) {
-  boolean confirm = (c == ENTER || c == RETURN || c == 32);
   if (c == 'M') { soundOn = !soundOn; saveSettings(); return; }
-  if (inSettings) {                                           // settings menu swallows the keys
-    int a = (c == UP || c == 'W') ? 0 : (c == DOWN || c == 'S') ? 1 : (c == LEFT || c == 'A') ? 2 :
-            (c == RIGHT || c == 'D') ? 3 : (c == ENTER || c == RETURN || c == 32) ? 4 : (c == ESC || c == BACKSPACE) ? 5 : -1;
-    if (a >= 0) settingsAct(a);
+  int act = (c == UP || c == 'W') ? 0 : (c == DOWN || c == 'S') ? 1 : (c == LEFT || c == 'A') ? 2 :
+            (c == RIGHT || c == 'D') ? 3 : (c == ENTER || c == RETURN || c == 32 || c == 'F') ? 4 : (c == ESC || c == BACKSPACE) ? 5 : -1;
+  if (inSettings) { if (act >= 0) settingsAct(act); return; }     // menus: WASD / arrows + Enter, Space or F
+  if (state == ST_TITLE) { if (act >= 0 && act != 5) titleAct(act); return; }
+  if (paused) {
+    if (c == 'P' || c == ESC) { togglePause(); return; }
+    if (act == 0 || act == 1 || act == 4) pauseAct(act);
     return;
   }
-  if (c == 'O' && (state == ST_TITLE || paused)) { openSettings(); return; }
   if (c == 'X' || c == 'K') skillReq = true;
-
-  if (state == ST_TITLE) {
-    if (c == LEFT || c == 'A')  { shipSel = (shipSel + 4) % 5; sfx(SF_MENU); }
-    if (c == RIGHT || c == 'D') { shipSel = (shipSel + 1) % 5; sfx(SF_MENU); }
-    if (c == UP || c == 'W')    { diffSel = (diffSel + 2) % 3; sfx(SF_MENU); }
-    if (c == DOWN || c == 'S')  { diffSel = (diffSel + 1) % 3; sfx(SF_MENU); }
-    if (c >= '1' && c <= '5') { shipSel = c - '1'; sfx(SF_MENU); }
-    if (confirm) startGame();
-  } else if (state == ST_OVER) {
-    if (stateT > 70 && confirm) toTitle();
-  } else if (state == ST_WIN) {
-    if (stateT > 100 && confirm) startStage(stage + 1);
-  } else {
+  boolean go = (c == ENTER || c == RETURN || c == 32);
+  if (state == ST_OVER) { if (stateT > 70 && go) toTitle(); }
+  else if (state == ST_WIN) { if (stateT > 100 && go) startStage(stage + 1); }
+  else {
     if (c == 'P' || c == ESC) togglePause();
-    if (paused && c == 'Q') { paused = false; toTitle(); }
     if (state == ST_CLEAR && stateT > 60 && (c == ENTER || c == RETURN)) nextStage();
   }
 }
 
 // -------------------------------------------------------------- mouse input
 void mouseMoved()   { mouseMode = true; }
-void mouseDragged() { mouseMode = true; }
+void mouseDragged() { mouseMode = true; if (sliderDrag) setSlider(mouseX); }
 
 void mousePressed() {
   mouseMode = true;
-  if (inSettings) { if (mouseButton == LEFT) settingsClick(mouseX, mouseY); return; }
+  if (inSettings) { if (mouseButton == LEFT) settingsPress(mouseX, mouseY); return; }
   if (mouseButton == CENTER) {
     if (state >= ST_INTRO && state <= ST_CLEAR) togglePause();
     return;
@@ -369,6 +360,7 @@ void mousePressed() {
 }
 
 void mouseReleased() {
+  settingsRelease();
   if (mouseButton == LEFT) mFire = false;
 }
 
@@ -390,7 +382,7 @@ int detectLang() {
 }
 
 float sfxGain = 1.0;
-void applyVolume() { sfxGain = VOL_PCT[volIdx] / 75.0; }
+void applyVolume() { sfxGain = volPct / 75.0; }
 void applyLanguage() { }
 
 void loadSettings() {
@@ -2572,7 +2564,7 @@ void render() {
 
   if (flashT > 0 && optFlash) { fill((flashCol & 0xFFFFFF) | (min(255, flashT * 28) << 24)); rect(0, 0, W, H); }
 
-  if (state == ST_TITLE) drawTitle();
+  if (state == ST_TITLE) { if (!inSettings) drawTitle(); }
   else {
     drawHUD(); drawOverlays();
     if (state == ST_CLEAR) {                       // keep the drops and your ship visible above the result card
@@ -2587,47 +2579,34 @@ void render() {
 //   LANGUAGE  (EN / ID)      each entry is  key|English|Indonesia
 // =============================================================================
 String[] LANG_TABLE = {
-  "score|SCORE|SKOR", "stage|STAGE|TAHAP", "hi|HI|REKOR", "combo|COMBO|KOMBO",
-  "weapon|WEAPON|SENJATA", "skillready|SKILL READY|SKILL SIAP",
-  "start|START|MULAI", "settings|SETTINGS|PENGATURAN", "highscore|HIGH SCORE|SKOR TERTINGGI",
+  "stage|STAGE|TAHAP", "hi|HI|REKOR", "combo|COMBO|KOMBO", "skillready|SKILL READY|SKILL SIAP", "skillbtn|SKILL|SKILL",
+  "start|START|MULAI", "settings|SETTINGS|PENGATURAN", "highscore|HI-SCORE|REKOR",
   "speed|SPEED|KECEPATAN", "hull|HULL|BADAN", "power|POWER|DAYA", "difficulty|DIFFICULTY|KESULITAN",
   "diff0|EASY|MUDAH", "diff1|NORMAL|NORMAL", "diff2|HARD|SULIT",
-  "hint_title|LEFT/RIGHT ship   UP/DOWN level   O settings|KIRI/KANAN kapal   ATAS/BAWAH level   O pengaturan",
   "gun0|Twin rapid blasters|Dua senapan tembak cepat", "gun1|Wide fan cannon|Meriam sebar lebar",
   "gun2|Heavy shot + homing missiles|Tembakan berat + rudal pelacak", "gun3|Plasma cannons + drones|Meriam plasma + drone",
   "gun4|Piercing laser needles|Jarum laser tembus",
   "skill0|CHAIN LIGHTNING|PETIR BERANTAI", "skill1|HYPER LASER|LASER HIPER", "skill2|MISSILE BARRAGE|HUJAN RUDAL",
   "skill3|SPIKY SHIELD|PERISAI DURI", "skill4|GRAVITY NOVA|NOVA GRAVITASI",
-  "skilltxt0|Arcs of lightning strike 10 foes|Petir menyambar 10 musuh",
-  "skilltxt1|A 2.5s beam melts everything ahead|Sinar 2,5 dtk melumat semua di depan",
-  "skilltxt2|A swarm of 16 homing missiles|16 rudal pelacak sekaligus",
-  "skilltxt3|5s of invulnerable razor armor|5 dtk zirah tajam yang kebal",
-  "skilltxt4|Shockwave wipes bullets, hurts all|Gelombang kejut hapus peluru",
   "stn0|ASTEROID BELT|SABUK ASTEROID", "stn1|ORBITAL BLOCKADE|BLOKADE ORBIT", "stn2|HIVE NEBULA|NEBULA SARANG",
   "stn3|ABYSSAL RIFT|CELAH JURANG", "stn4|CELESTIAL CORE|INTI LANGIT",
   "boss0|ARMORED GLIDER|PELUNCUR BAJA", "boss1|MOTHERSHIP|KAPAL INDUK", "boss2|QUEEN WASP|RATU TAWON",
   "boss3|COSMIC KRAKEN|KRAKEN KOSMIK", "boss4|STAR GODDESS|DEWI BINTANG",
   "stageclear|STAGE CLEAR|TAHAP SELESAI", "bossbonus|BOSS BONUS|BONUS BOS", "hullbonus|HULL BONUS|BONUS BADAN",
   "nodmg|NO DAMAGE BONUS|BONUS TANPA LUKA", "collect|COLLECT & CONTINUE|AMBIL & LANJUT",
-  "warning|WARNING|PERINGATAN", "loop|LOOP|PUTARAN", "gameover|GAME OVER|GAME OVER",
+  "warning|WARNING|PERINGATAN", "loop|LOOP|PUTARAN", "gameover|GAME OVER|GAME OVER", "score|SCORE|SKOR",
   "best|BEST|TERBAIK", "newhi|NEW HIGH SCORE!|REKOR BARU!", "coins|COINS|KOIN", "maxcombo|MAX COMBO|KOMBO MAKS",
   "graze|GRAZE|SENGGOL", "reached|REACHED STAGE|SAMPAI TAHAP",
   "cont_k|PRESS ENTER|TEKAN ENTER", "cont_t|TAP TO CONTINUE|KETUK UNTUK LANJUT",
   "win1|YOU SAVED|KAMU SELAMATKAN", "win2|THE GALAXY!|GALAKSI!", "finalscore|FINAL SCORE|SKOR AKHIR",
   "invasion|THE INVASION RETURNS STRONGER...|INVASI KEMBALI LEBIH KUAT...",
   "loop_k|PRESS ENTER FOR LOOP|TEKAN ENTER: PUTARAN", "loop_t|TAP FOR LOOP|KETUK: PUTARAN",
-  "paused|PAUSED|JEDA", "resume|RESUME  [P]|LANJUT  [P]", "opts|SETTINGS  [O]|PENGATURAN  [O]",
-  "quit|QUIT TO TITLE  [Q]|KE MENU UTAMA  [Q]",
-  "ctl1|MOVE arrows/WASD   FIRE space/Z/J|GERAK panah/WASD   TEMBAK spasi/Z/J",
-  "ctl2|FOCUS shift/C   SKILL X/K|FOKUS shift/C   SKILL X/K",
-  "ctl3|MOUSE: move, LEFT fire, RIGHT skill|MOUSE: gerak, KIRI tembak, KANAN skill",
-  "sec_sound|SOUND|SUARA", "set_sfx|Sound effects|Efek suara", "set_vol|Volume|Volume",
-  "sec_gfx|GRAPHICS|GRAFIK", "set_shake|Screen shake|Getaran layar", "set_flash|Flash effects|Efek kilat",
-  "set_fx|Particles|Partikel", "set_hit|Hitbox|Hitbox",
-  "sec_lang|LANGUAGE|BAHASA", "set_lang|Language|Bahasa", "back|BACK|KEMBALI",
+  "paused|PAUSED|JEDA", "resume|RESUME|LANJUT", "quit|QUIT TO TITLE|KE MENU UTAMA",
+  "set_sfx|Sound|Suara", "set_vol|Volume|Volume", "set_shake|Screen shake|Getaran layar", "set_flash|Flash effects|Efek kilat",
+  "set_fx|Particles|Partikel", "set_hit|Hitbox|Hitbox", "set_skill|Skill button|Tombol skill", "set_lang|Language|Bahasa",
+  "left|LEFT|KIRI", "right|RIGHT|KANAN", "back|BACK|KEMBALI",
   "on|ON|NYALA", "off|OFF|MATI", "fxfull|FULL|PENUH", "fxlow|LOW|RENDAH",
   "hitfocus|FOCUS ONLY|HANYA FOKUS", "hitalways|ALWAYS|SELALU",
-  "hint_set|UP/DOWN select   LEFT/RIGHT change   ESC back|ATAS/BAWAH pilih   KIRI/KANAN ubah   ESC kembali",
   "fx_weapon|WEAPON LV|SENJATA LV", "fx_max|MAX! +2000|MAKS! +2000", "fx_hull|HULL +1|BADAN +1",
   "fx_shield|SHIELD|PERISAI", "fx_spiky|SPIKY ARMOR|ZIRAH DURI", "fx_wing|WINGMEN|PENGAWAL",
   "fx_energy|ENERGY +50|ENERGI +50", "fx_rapid|RAPID FIRE|TEMBAK CEPAT", "fx_invinc|INVINCIBLE|KEBAL",
@@ -2659,15 +2638,22 @@ boolean optShake = true;
 boolean optFlash = true;
 boolean optLowFx = false;
 boolean optHitbox = false;
-int volIdx = 2;
+int volPct = 75;              // 0..100, drawn as a slider
+int skillSide = 0;            // touch skill button: 0 = left, 1 = right
 boolean inSettings = false;
+boolean sliderDrag = false;
 int setSel = 0;
-int[] VOL_PCT = { 25, 50, 75, 100 };
-int[] SET_Y = { 176, 216, 304, 344, 384, 424, 512 };
+int menuSel = 0;              // title menu: 0 START, 1 DIFFICULTY, 2 SETTINGS
+int pauseSel = 0;             // pause menu: 0 RESUME, 1 SETTINGS, 2 QUIT
+float lastHX = -1;
+float lastHY = -1;
+final int SET_N = 9;
+final int SLIDER_X0 = 240;
+final int SLIDER_W = 180;
 
 String settingsEncode() {
-  return "snd=" + (soundOn ? 1 : 0) + ";vol=" + volIdx + ";shk=" + (optShake ? 1 : 0) + ";fls=" + (optFlash ? 1 : 0)
-       + ";low=" + (optLowFx ? 1 : 0) + ";hit=" + (optHitbox ? 1 : 0) + ";lng=" + lang + ";";
+  return "snd=" + (soundOn ? 1 : 0) + ";vlm=" + volPct + ";shk=" + (optShake ? 1 : 0) + ";fls=" + (optFlash ? 1 : 0)
+       + ";low=" + (optLowFx ? 1 : 0) + ";hit=" + (optHitbox ? 1 : 0) + ";sks=" + skillSide + ";lng=" + lang + ";";
 }
 
 int kvGet(String s, String key, int def) {
@@ -2677,31 +2663,33 @@ int kvGet(String s, String key, int def) {
   int j = s.indexOf(";", i);
   if (j < 0) j = slen(s);
   int v = int(s.substring(i + slen(pre), j));
-  return (v >= 0 && v <= 9) ? v : def;
+  return (v >= 0 && v <= 100) ? v : def;
 }
 
 void settingsDecode(String s) {
   soundOn = kvGet(s, "snd", 1) == 1;
-  volIdx = constrain(kvGet(s, "vol", 2), 0, 3);
+  volPct = constrain(kvGet(s, "vlm", 75), 0, 100);
   optShake = kvGet(s, "shk", 1) == 1;
   optFlash = kvGet(s, "fls", 1) == 1;
   optLowFx = kvGet(s, "low", 0) == 1;
   optHitbox = kvGet(s, "hit", 0) == 1;
+  skillSide = constrain(kvGet(s, "sks", 0), 0, 1);
   lang = constrain(kvGet(s, "lng", detectLang()), 0, 1);
 }
 
-void openSettings() { inSettings = true; setSel = 0; sfx(SF_MENU); }
-void closeSettings() { inSettings = false; saveSettings(); sfx(SF_MENU); }
+void openSettings() { inSettings = true; setSel = 0; sliderDrag = false; sfx(SF_MENU); }
+void closeSettings() { inSettings = false; sliderDrag = false; saveSettings(); sfx(SF_MENU); }
 
 void changeSetting(int r, int dir) {
   switch (r) {
     case 0: soundOn = !soundOn; break;
-    case 1: volIdx = (volIdx + dir + 4) % 4; applyVolume(); break;
+    case 1: volPct = constrain(volPct + dir * 5, 0, 100); applyVolume(); break;
     case 2: optShake = !optShake; break;
     case 3: optFlash = !optFlash; break;
     case 4: optLowFx = !optLowFx; break;
     case 5: optHitbox = !optHitbox; break;
-    case 6: lang = 1 - lang; applyLanguage(); break;
+    case 6: skillSide = 1 - skillSide; break;
+    case 7: lang = 1 - lang; applyLanguage(); break;
   }
   saveSettings();
   sfx(SF_MENU);
@@ -2709,29 +2697,46 @@ void changeSetting(int r, int dir) {
 
 // act: 0 up, 1 down, 2 left, 3 right, 4 confirm, 5 back
 void settingsAct(int act) {
-  if (act == 0) { setSel = (setSel + 7) % 8; sfx(SF_MENU); }
-  else if (act == 1) { setSel = (setSel + 1) % 8; sfx(SF_MENU); }
-  else if (act == 2) { if (setSel < 7) changeSetting(setSel, -1); }
-  else if (act == 3) { if (setSel < 7) changeSetting(setSel, 1); }
-  else if (act == 4) { if (setSel == 7) closeSettings(); else changeSetting(setSel, 1); }
+  if (act == 0) { setSel = (setSel + SET_N - 1) % SET_N; sfx(SF_MENU); }
+  else if (act == 1) { setSel = (setSel + 1) % SET_N; sfx(SF_MENU); }
+  else if (act == 2) { if (setSel < SET_N - 1) changeSetting(setSel, -1); }
+  else if (act == 3) { if (setSel < SET_N - 1) changeSetting(setSel, 1); }
+  else if (act == 4) { if (setSel == SET_N - 1) closeSettings(); else if (setSel != 1) changeSetting(setSel, 1); }
   else if (act == 5) closeSettings();
 }
 
-void settingsClick(float px, float py) {
-  for (int r = 0; r < 7; r++) {
-    if (inRect(px, py, 56, SET_Y[r] - 18, W - 112, 36)) { setSel = r; changeSetting(r, 1); return; }
+float topOff() { return (H - 720) * 0.3; }
+float setY(int r) { return 170 + topOff() + r * 44 + (r >= 2 ? 16 : 0) + (r >= 6 ? 16 : 0) + (r >= 8 ? 20 : 0); }
+
+void setSlider(float px) {
+  volPct = constrain(round((px - SLIDER_X0) / 180.0 * 20) * 5, 0, 100);
+  applyVolume();
+}
+
+void settingsPress(float px, float py) {
+  for (int r = 0; r < SET_N; r++) {
+    if (inRect(px, py, 30, setY(r) - 22, W - 60, 44)) {
+      setSel = r;
+      if (r == SET_N - 1) closeSettings();
+      else if (r == 1) { if (px > SLIDER_X0 - 14) { sliderDrag = true; setSlider(px); } }
+      else changeSetting(r, 1);
+      return;
+    }
   }
-  if (inRect(px, py, W / 2 - 100, 572, 200, 44)) closeSettings();
+}
+
+void settingsRelease() {
+  if (sliderDrag) { sliderDrag = false; saveSettings(); sfx(SF_MENU); }
 }
 
 String settingValue(int r) {
   switch (r) {
     case 0: return soundOn ? tr("on") : tr("off");
-    case 1: return VOL_PCT[volIdx] + "%";
     case 2: return optShake ? tr("on") : tr("off");
     case 3: return optFlash ? tr("on") : tr("off");
     case 4: return optLowFx ? tr("fxlow") : tr("fxfull");
     case 5: return optHitbox ? tr("hitalways") : tr("hitfocus");
+    case 6: return skillSide == 0 ? tr("left") : tr("right");
   }
   return lang == 0 ? "ENGLISH" : "BAHASA INDONESIA";
 }
@@ -2747,32 +2752,8 @@ boolean settingOn(int r) {
   return true;
 }
 
-void drawSection(String s, float y) {
-  txt(s, 60, y, 12, C_BLUE, LEFT);
-  fill(C_NAVY); rect(60, y + 12, W - 120, 2);
-}
-
-void drawSettings() {
-  fill(0, 0, 0, 170); rect(0, 0, W, H);
-  card(36, 40, W - 72, 630, 240);
-  txt(tr("settings"), W / 2, 86, 32, C_YELLOW, CENTER);
-  drawSection(tr("sec_sound"), 140);
-  drawSection(tr("sec_gfx"), 268);
-  drawSection(tr("sec_lang"), 476);
-  String[] lab = { tr("set_sfx"), tr("set_vol"), tr("set_shake"), tr("set_flash"), tr("set_fx"), tr("set_hit"), tr("set_lang") };
-  for (int r = 0; r < 7; r++) {
-    float y = SET_Y[r];
-    boolean hot = (setSel == r) || (mouseMode && inRect(mx(), my(), 56, y - 18, W - 112, 36));
-    if (hot) { fill(40, 66, 120, 170); rect(56, y - 17, W - 112, 34, 6); }
-    txt(lab[r], 76, y, 15, hot ? C_WHITE : C_GRAY, LEFT);
-    txt((hot ? "< " : "  ") + settingValue(r) + (hot ? " >" : "  "), W - 150, y, 14, settingOn(r) ? C_YELLOW : C_DGRAY, CENTER);
-  }
-  button(W / 2 - 100, 572, 200, 44, tr("back"), 18, C_WHITE, setSel == 7 || (mouseMode && inRect(mx(), my(), W / 2 - 100, 572, 200, 44)));
-  if (!isTouch()) txt(tr("hint_set"), W / 2, 642, 11, C_GRAY, CENTER);
-}
-
 // =============================================================================
-//   SMALL UI HELPERS
+//   SMALL UI HELPERS  (flat style: text and thin bars straight over the game)
 // =============================================================================
 boolean inRect(float px, float py, float x, float y, float w, float h) {
   return px >= x && px <= x + w && py >= y && py <= y + h;
@@ -2780,22 +2761,38 @@ boolean inRect(float px, float py, float x, float y, float w, float h) {
 
 int idiv(int a, int b) { return floor(a / b); }
 
-// translucent rounded panel: lets the game show through instead of a solid bar
-void card(float x, float y, float w, float h, int a) {
-  fill(6, 12, 30, a);
-  strokeWeight(2);
-  stroke(70, 110, 190, min(255, a + 40));
-  rect(x, y, w, h, 8);
-  noStroke();
+// true on the frames where the pointer actually moved (so hover never fights the keyboard)
+boolean pointerMoved() {
+  boolean m = (mx() != lastHX || my() != lastHY);
+  lastHX = mx(); lastHY = my();
+  return m && mouseMode;
 }
 
-void button(float x, float y, float w, float h, String label, float sz, int col, boolean hot) {
-  fill(hot ? 40 : 14, hot ? 66 : 24, hot ? 120 : 52, hot ? 240 : 210);
-  strokeWeight(2);
-  stroke(hot ? 255 : 90, hot ? 205 : 130, hot ? 76 : 200, 255);
-  rect(x, y, w, h, 8);
-  noStroke();
-  txt(label, x + w / 2, y + h / 2, sz, col, CENTER);
+void dimmer(int a) { fill(0, 0, 0, a); rect(0, 0, W, H); }
+
+// horizontal strip that fades out towards both screen edges
+void band(float y, float h, int a, int r, int g, int b) {
+  int n = 14;
+  float ew = W * 0.18;
+  for (int i = 0; i < n; i++) {
+    int x0 = round(ew * i / 14.0);
+    int x1 = round(ew * (i + 1) / 14.0);
+    fill(r, g, b, floor(a * (i + 1) / 14.0));
+    rect(x0, round(y), x1 - x0, round(h));
+    rect(W - x1, round(y), x1 - x0, round(h));
+  }
+  fill(r, g, b, a);
+  rect(round(ew), round(y), W - 2 * round(ew), round(h));
+}
+
+void menuBar(float y, float h) { band(y - h / 2, h, 62, 255, 205, 76); }
+
+// letter-spaced text on a monospaced grid
+void spaced(String s, float cx, float y, float sz, int col, float sp) {
+  float cw = sz * 0.6 + sp;
+  int n = slen(s);
+  float x0 = cx - (n * cw - sp) / 2.0 + sz * 0.3;
+  for (int i = 0; i < n; i++) txt(s.substring(i, i + 1), x0 + i * cw, y, sz, col, CENTER);
 }
 
 void banner(float y, float h, int c, int a) {
@@ -2806,81 +2803,82 @@ void banner(float y, float h, int c, int a) {
 // =============================================================================
 //   HUD
 // =============================================================================
+float skillBtnX() { return skillSide == 0 ? 52 : W - 52; }
+float skillBtnY() { return H - 64; }
+float pauseBtnX() { return (isTouch() && skillSide == 1) ? 10 : W - 54; }
+
+boolean skillBtnHit(float px, float py) {
+  return isTouch() && sq(px - skillBtnX()) + sq(py - skillBtnY()) < 48 * 48;
+}
+
 boolean hudClick(float px, float py) {
-  if (state >= ST_INTRO && state <= ST_CLEAR && !paused && inRect(px, py, 6, 4, 42, 48)) { togglePause(); return true; }
+  if (state >= ST_INTRO && state <= ST_CLEAR && !paused && inRect(px, py, pauseBtnX() - 6, H - 56, 56, 52)) { togglePause(); return true; }
   return false;
 }
 
 void drawHUD() {
   Player p = player;
   if (p == null) return;
-  // ---- top cards
-  card(8, 6, 38, 44, 125);
-  fill(C_WHITE, 210); rect(19, 18, 5, 20); rect(30, 18, 5, 20);
-  card(52, 6, 156, 44, 125);
-  txt(tr("score"), 62, 18, 11, C_GRAY, LEFT);
-  txt(nf(score, 8), 62, 36, 20, C_WHITE, LEFT);
-  card(214, 6, 112, 44, 125);
-  txt(tr("stage") + " " + stage, W / 2, 18, 12, C_YELLOW, CENTER);
-  txt(tr("hi") + " " + nf(max(hiScore, score), 8), W / 2, 36, 11, C_GRAY, CENTER);
-  card(332, 6, 200, 44, 125);
-  spr(imgCoinIcon, 346, 20);
-  txt("x" + coins, 358, 20, 13, C_YELLOW, LEFT);
+
+  // ---- top left: ship, hearts, skill energy, weapon level
+  txt(SHIP_NAME[p.type] + "  x" + max(0, p.lives), 14, 16, 12, C_GRAY, LEFT);
+  for (int i = 0; i < p.hpMax; i++) spr(i < p.hp ? imgHeart : imgHeartEmpty, 24 + i * 26, 38);
+  boolean ready = p.energy >= 100;
+  fill(0, 0, 0, 120); rect(14, 56, 124, 9);
+  fill(ready ? (idiv(frameCount, 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_BLUE); rect(16, 58, round(120 * constrain(p.energy, 0, 100) / 100.0), 5);
+  if (ready) txt(tr("skillready"), 146, 61, 11, C_YELLOW, LEFT);
+  for (int i = 0; i < 5; i++) { fill(i < p.wl ? C_YELLOW : C_DGRAY); rect(14 + i * 14, 74, 10, 5); }
+
+  // ---- top right: stage, score, coins and combo
+  txt(tr("stage") + " " + stage, W - 14, 16, 12, C_YELLOW, RIGHT);
+  txt(nf(score, 8), W - 14, 40, 26, C_WHITE, RIGHT);
+  txt(tr("hi") + " " + nf(max(hiScore, score), 8), W - 14, 62, 11, C_GRAY, RIGHT);
   if (combo > 1) {
     int m = mult();
-    txt(tr("combo") + " " + combo + " x" + m, W - 16, 20, 13, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
-    fill(C_DGRAY); rect(W - 150, 38, 134, 5);
-    fill(C_ORANGE); rect(W - 150, 38, round(134 * comboT / 150.0), 5);
-  }
+    txt("x" + coins + "   " + tr("combo") + " " + combo + " x" + m, W - 14, 80, 12, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
+    fill(0, 0, 0, 120); rect(W - 144, 90, 130, 5);
+    fill(C_ORANGE); rect(W - 143, 91, round(128 * comboT / 150.0), 3);
+  } else txt("x" + coins, W - 14, 80, 12, C_YELLOW, RIGHT);
 
   // ---- boss bar
   if (boss != null && boss.entered && boss.dying == 0) {
     float k = constrain(boss.hp / boss.maxHp, 0, 1);
-    card(W / 2 - 184, 56, 368, 40, 135);
-    txt(tr("boss" + boss.type), W / 2, 66, 12, C_WHITE, CENTER);
-    fill(0, 0, 0, 170); rect(W / 2 - 176, 76, 352, 14);
-    fill(boss.shieldT > 0 ? C_BLUE : C_RED); rect(W / 2 - 172, 79, round(344 * k), 8);
-    fill(C_WHITE, 160); rect(W / 2 - 172 + round(344 * 0.33), 76, 2, 14); rect(W / 2 - 172 + round(344 * 0.66), 76, 2, 14);
+    txt(tr("boss" + boss.type), W / 2, 112, 12, C_WHITE, CENTER);
+    fill(0, 0, 0, 150); rect(W / 2 - 180, 121, 360, 10);
+    fill(boss.shieldT > 0 ? C_BLUE : C_RED); rect(W / 2 - 178, 123, round(356 * k), 6);
+    fill(C_WHITE, 170); rect(W / 2 - 178 + round(356 * 0.33), 121, 2, 10); rect(W / 2 - 178 + round(356 * 0.66), 121, 2, 10);
   }
 
-  // ---- bottom cards
-  card(8, H - 58, 196, 50, 125);
-  spr(imgLifeIcon, 26, H - 45);
-  txt("x" + max(0, p.lives), 44, H - 45, 14, C_WHITE, LEFT);
-  txt(SHIP_NAME[p.type], 86, H - 45, 12, C_GRAY, LEFT);
-  for (int i = 0; i < p.hpMax; i++) spr(i < p.hp ? imgHeart : imgHeartEmpty, 28 + i * 30, H - 22);
-
-  card(212, H - 58, 116, 50, 125);
-  txt(tr("weapon"), W / 2, H - 45, 12, C_GRAY, CENTER);
-  for (int i = 0; i < 5; i++) { fill(i < p.wl ? C_YELLOW : C_DGRAY); rect(W / 2 - 33 + i * 14, H - 34, 10, 12); }
-
-  card(344, H - 58, 188, 50, 125);
-  int gi = round(constrain(p.energy, 0, 100) / 100.0 * 16);
-  spr(imgGauge[gi], W - 44, H - 34);
-  boolean ready = p.energy >= 100;
-  txt("X", W - 44, H - 34, 18, ready ? (idiv(frameCount, 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_DGRAY, CENTER);
-  if (ready) txt(tr("skillready"), W - 88, H - 34, 12, C_YELLOW, RIGHT);
-  else txt(tr("skill" + p.type), W - 88, H - 34, 10, C_GRAY, RIGHT);
-
-  // ---- power-up timers float in their own small card above the hull card
+  // ---- bottom: power-up timers in the middle
   int n = (p.shieldHits > 0 ? 1 : 0) + (p.spikyT > 0 ? 1 : 0) + (p.rapidT > 0 ? 1 : 0) + (p.helperT > 0 ? 1 : 0) + (p.invincT > 0 ? 1 : 0);
   if (n > 0) {
-    card(8, H - 108, n * 38 + 10, 46, 125);
-    int sx = 28;
+    int sx = W / 2 - n * 19 + 19;
     sx = statusIcon(sx, P_SHIELD, p.shieldHits > 0 ? 1.0 : 0, p.shieldHits > 1 ? "x" + p.shieldHits : "");
     sx = statusIcon(sx, P_SPIKY, p.spikyT / 660.0, "");
     sx = statusIcon(sx, P_RAPID, p.rapidT / 900.0, "");
     sx = statusIcon(sx, P_HELPER, p.helperT / 1800.0, "");
     sx = statusIcon(sx, P_INVINC, p.invincT / 420.0, "");
   }
+
+  // ---- bottom: pause button, and the skill button on touch screens (the thumb that is not steering)
+  float px = pauseBtnX();
+  fill(0, 0, 0, 110); rect(px, H - 50, 44, 40, 8);
+  fill(C_WHITE, 220); rect(px + 14, H - 40, 5, 20); rect(px + 25, H - 40, 5, 20);
+  if (isTouch()) {
+    float sx = skillBtnX();
+    float sy2 = skillBtnY();
+    fill(0, 0, 0, 120); ellipse(sx, sy2, 64, 64);
+    spr(imgGauge[round(constrain(p.energy, 0, 100) / 100.0 * 16)], sx, sy2);
+    txt(tr("skillbtn"), sx, sy2, 11, ready ? (idiv(frameCount, 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
+  }
 }
 
 int statusIcon(int sx, int type, float frac, String label) {
   if (frac <= 0) return sx;
-  spr(pkImg[type][0], sx, H - 90);
-  if (slen(label) > 0) txt(label, sx + 10, H - 102, 11, C_WHITE, LEFT);
-  fill(C_DGRAY); rect(sx - 14, H - 70, 28, 4);
-  fill(C_GREEN); rect(sx - 14, H - 70, round(28 * min(1, frac)), 4);
+  spr(pkImg[type][0], sx, H - 40);
+  if (slen(label) > 0) txt(label, sx + 10, H - 54, 11, C_WHITE, LEFT);
+  fill(0, 0, 0, 120); rect(sx - 15, H - 20, 30, 5);
+  fill(C_GREEN); rect(sx - 14, H - 19, round(28 * min(1, frac)), 3);
   return sx + 38;
 }
 
@@ -2893,145 +2891,212 @@ void drawOverlays() {
       float k = stateT / 150.0;
       int a = floor(255 * constrain(min(k * 6, (1 - k) * 6), 0, 1));
       float slide = (1 - constrain(k * 6, 0, 1)) * 120;
-      card(40, 246, W - 80, 118, a / 2);
-      txt(tr("stage") + " " + stage, W / 2 - slide, 290, 44, C_YELLOW, CENTER);
-      txt(tr("stn" + theme), W / 2 + slide, 332, 20, C_WHITE, CENTER);
-      if (loopNo > 0) txt(tr("loop") + " " + (loopNo + 1), W / 2, 262, 12, C_ORANGE, CENTER);
+      band(H / 2 - 100, 96, floor(a * 0.7), 0, 0, 0);
+      txt(tr("stage") + " " + stage, W / 2 - slide, H / 2 - 70, 14, C_YELLOW, CENTER);
+      txt(tr("stn" + theme), W / 2 + slide, H / 2 - 36, 28, C_WHITE, CENTER);
+      if (loopNo > 0) txt(tr("loop") + " " + (loopNo + 1), W / 2, H / 2 - 12, 12, C_GRAY, CENTER);
       break;
     }
     case ST_WARN: {
       boolean on = idiv(stateT, 10) % 2 == 0;
       int a = on ? 150 : 40;
-      banner(150, 36, C_RED, a); banner(H - 230, 36, C_RED, a);
-      card(40, 286, W - 80, 128, 170);
-      if (on) txt(tr("warning"), W / 2, 330, 52, C_RED, CENTER);
-      txt(tr("boss" + theme), W / 2, 386, 20, C_WHITE, CENTER);
+      banner(150, 30, C_RED, a); banner(H - 230, 30, C_RED, a);
+      band(H / 2 - 70, 130, 150, 0, 0, 0);
+      if (on) txt(tr("warning"), W / 2, H / 2 - 30, 50, C_RED, CENTER);
+      txt(tr("boss" + theme), W / 2, H / 2 + 28, 20, C_WHITE, CENTER);
       break;
     }
     case ST_CLEAR: {
-      card(50, 170, W - 100, 262, 150);
+      band(170, 260, 160, 0, 0, 0);
       txt(tr("stageclear"), W / 2, 206, 34, C_YELLOW, CENTER);
-      if (stateT > 40)  clearLine(256, tr("bossbonus"), bossBonus);
-      if (stateT > 70)  clearLine(286, tr("hullbonus"), hpBonus);
-      if (stateT > 100) clearLine(316, tr("nodmg"), clearBonus);
-      if (stateT > 140) clearLine(352, tr("score"), score);
-      if (stateT > 150) button(W / 2 - 150, 380, 300, 40, tr("collect"), 17, C_WHITE, idiv(stateT, 20) % 2 == 0);
+      if (stateT > 40)  clearLine(262, tr("bossbonus"), bossBonus);
+      if (stateT > 70)  clearLine(290, tr("hullbonus"), hpBonus);
+      if (stateT > 100) clearLine(318, tr("nodmg"), clearBonus);
+      if (stateT > 140) clearLine(354, tr("score"), score);
+      if (stateT > 150) txt(tr("collect"), W / 2, 404, 18, idiv(stateT, 20) % 2 == 0 ? C_YELLOW : C_WHITE, CENTER);
       break;
     }
     case ST_OVER: {
       float k = constrain(stateT / 40.0, 0, 1);
-      fill(0, 0, 0, floor(165 * k)); rect(0, 0, W, H);          // dim the whole scene
-      card(50, 170, W - 100, 372, floor(225 * k));
+      dimmer(floor(170 * k));
+      float cy = H / 2;
       if (stateT > 15) {
-        txt(tr("gameover"), W / 2, 222, 46, C_RED, CENTER);
-        txt(tr("score"), W / 2, 282, 13, C_GRAY, CENTER);
-        txt(nf(score, 8), W / 2, 310, 30, C_WHITE, CENTER);
-        txt(tr("best") + "  " + nf(hiScore, 8), W / 2, 348, 16, C_YELLOW, CENTER);
-        if (newHi && idiv(stateT, 10) % 2 == 0) txt(tr("newhi"), W / 2, 382, 20, C_ORANGE, CENTER);
-        txt(tr("coins") + " " + coins + "   " + tr("maxcombo") + " " + maxCombo + "   " + tr("graze") + " " + grazeCount, W / 2, 424, 12, C_GRAY, CENTER);
-        txt(tr("reached") + " " + stage + "  -  " + SHIP_NAME[shipSel] + " / " + tr("diff" + diffSel), W / 2, 448, 12, C_GRAY, CENTER);
-        if (stateT > 70) button(W / 2 - 130, 478, 260, 44, contLabel(), 16, C_WHITE, idiv(stateT, 20) % 2 == 0);
+        band(cy - 150, 320, 140, 0, 0, 0);
+        txt(tr("gameover"), W / 2, cy - 110, 46, C_RED, CENTER);
+        txt(tr("score"), W / 2, cy - 56, 12, C_GRAY, CENTER);
+        txt(nf(score, 8), W / 2, cy - 30, 30, C_WHITE, CENTER);
+        txt(tr("best") + "  " + nf(hiScore, 8), W / 2, cy + 8, 15, C_YELLOW, CENTER);
+        if (newHi && idiv(stateT, 10) % 2 == 0) txt(tr("newhi"), W / 2, cy + 36, 18, C_YELLOW, CENTER);
+        txt(tr("coins") + " " + coins + "   " + tr("maxcombo") + " " + maxCombo + "   " + tr("graze") + " " + grazeCount, W / 2, cy + 72, 12, C_GRAY, CENTER);
+        txt(tr("reached") + " " + stage + "  -  " + SHIP_NAME[shipSel] + " / " + tr("diff" + diffSel), W / 2, cy + 94, 12, C_GRAY, CENTER);
+        if (stateT > 70) txt(contLabel(), W / 2, cy + 134, 16, idiv(stateT, 20) % 2 == 0 ? C_YELLOW : C_WHITE, CENTER);
       }
       break;
     }
     case ST_WIN: {
-      fill(0, 0, 0, 110); rect(0, 0, W, H);
-      card(50, 130, W - 100, 420, 215);
-      txt(tr("win1"), W / 2, 188, 36, C_YELLOW, CENTER);
-      txt(tr("win2"), W / 2, 234, 36, C_YELLOW, CENTER);
-      txt(tr("finalscore"), W / 2, 298, 13, C_GRAY, CENTER);
-      txt(nf(score, 8), W / 2, 326, 30, C_WHITE, CENTER);
-      txt(tr("coins") + " " + coins + "   " + tr("maxcombo") + " " + maxCombo + "   " + tr("graze") + " " + grazeCount, W / 2, 372, 12, C_GRAY, CENTER);
-      txt(tr("invasion"), W / 2, 414, 14, C_ORANGE, CENTER);
-      if (stateT > 100) button(W / 2 - 160, 460, 320, 44, tr(isTouch() ? "loop_t" : "loop_k") + " " + (loopNo + 2), 15, C_WHITE, idiv(stateT, 20) % 2 == 0);
+      dimmer(130);
+      float cy = H / 2;
+      band(cy - 190, 380, 150, 0, 0, 0);
+      txt(tr("win1"), W / 2, cy - 140, 34, C_YELLOW, CENTER);
+      txt(tr("win2"), W / 2, cy - 98, 34, C_YELLOW, CENTER);
+      txt(tr("finalscore"), W / 2, cy - 40, 12, C_GRAY, CENTER);
+      txt(nf(score, 8), W / 2, cy - 14, 30, C_WHITE, CENTER);
+      txt(tr("coins") + " " + coins + "   " + tr("maxcombo") + " " + maxCombo + "   " + tr("graze") + " " + grazeCount, W / 2, cy + 28, 12, C_GRAY, CENTER);
+      txt(tr("invasion"), W / 2, cy + 66, 13, C_GRAY, CENTER);
+      if (stateT > 100) txt(tr(isTouch() ? "loop_t" : "loop_k") + " " + (loopNo + 2), W / 2, cy + 130, 16, idiv(stateT, 20) % 2 == 0 ? C_YELLOW : C_WHITE, CENTER);
       break;
     }
   }
 }
 
 void clearLine(float y, String label, int v) {
-  txt(label, 84, y, 15, C_GRAY, LEFT);
-  txt(nf(v, 0), W - 84, y, 15, C_WHITE, RIGHT);
+  txt(label, 90, y, 14, C_GRAY, LEFT);
+  txt(nf(v, 0), W - 90, y, 14, C_WHITE, RIGHT);
 }
 
 // ---- pause menu
+float pauseY(int i) { return H / 2 - 20 + i * 56; }
+
 void drawPauseOverlay() {
-  fill(0, 0, 0, 150); rect(0, 0, W, H);
-  card(70, 170, W - 140, 400, 225);
-  txt(tr("paused"), W / 2, 214, 44, C_YELLOW, CENTER);
-  button(110, 262, 320, 44, tr("resume"), 17, C_WHITE, mouseMode && inRect(mx(), my(), 110, 262, 320, 44));
-  button(110, 318, 320, 44, tr("opts"), 17, C_WHITE, mouseMode && inRect(mx(), my(), 110, 318, 320, 44));
-  button(110, 374, 320, 44, tr("quit"), 17, C_WHITE, mouseMode && inRect(mx(), my(), 110, 374, 320, 44));
-  txt(tr("ctl1"), W / 2, 466, 11, C_GRAY, CENTER);
-  txt(tr("ctl2"), W / 2, 488, 11, C_GRAY, CENTER);
-  txt(tr("ctl3"), W / 2, 510, 11, C_GRAY, CENTER);
+  dimmer(160);
+  if (pointerMoved()) for (int i = 0; i < 3; i++) if (inRect(mx(), my(), 0, pauseY(i) - 26, W, 52)) pauseSel = i;
+  txt(tr("paused"), W / 2, H / 2 - 110, 40, C_YELLOW, CENTER);
+  String[] lab = { tr("resume"), tr("settings"), tr("quit") };
+  for (int i = 0; i < 3; i++) {
+    if (pauseSel == i) menuBar(pauseY(i), 46);
+    txt(lab[i], W / 2, pauseY(i), 22, pauseSel == i ? C_YELLOW : C_GRAY, CENTER);
+  }
+}
+
+// act: 0 up, 1 down, 4 confirm
+void pauseAct(int act) {
+  if (act == 0) { pauseSel = (pauseSel + 2) % 3; sfx(SF_MENU); }
+  else if (act == 1) { pauseSel = (pauseSel + 1) % 3; sfx(SF_MENU); }
+  else if (act == 4) {
+    if (pauseSel == 0) togglePause();
+    else if (pauseSel == 1) openSettings();
+    else { paused = false; toTitle(); }
+  }
 }
 
 void pauseClick(float px, float py) {
-  if (inRect(px, py, 110, 262, 320, 44)) togglePause();
-  else if (inRect(px, py, 110, 318, 320, 44)) openSettings();
-  else if (inRect(px, py, 110, 374, 320, 44)) { paused = false; toTitle(); }
-  else if (!inRect(px, py, 70, 170, W - 140, 400)) togglePause();
+  for (int i = 0; i < 3; i++) if (inRect(px, py, 0, pauseY(i) - 26, W, 52)) { pauseSel = i; pauseAct(4); return; }
+}
+
+// =============================================================================
+//   SETTINGS SCREEN
+// =============================================================================
+void drawSettings() {
+  dimmer(200);
+  if (pointerMoved() && !sliderDrag) for (int r = 0; r < SET_N; r++) if (inRect(mx(), my(), 30, setY(r) - 22, W - 60, 44)) setSel = r;
+  txt(tr("settings"), W / 2, 90 + topOff(), 30, C_YELLOW, CENTER);
+  String[] lab = { tr("set_sfx"), tr("set_vol"), tr("set_shake"), tr("set_flash"), tr("set_fx"), tr("set_hit"), tr("set_skill"), tr("set_lang") };
+  for (int r = 0; r < SET_N - 1; r++) {
+    float y = setY(r);
+    boolean sel = (setSel == r);
+    if (sel) menuBar(y, 40);
+    txt(lab[r], 60, y, 15, sel ? C_WHITE : C_GRAY, LEFT);
+    if (r == 1) {
+      int kx = SLIDER_X0 + round(SLIDER_W * volPct / 100.0);
+      fill(0, 0, 0, 150); rect(SLIDER_X0, y - 3, SLIDER_W, 6);
+      fill(soundOn ? C_YELLOW : C_DGRAY); rect(SLIDER_X0, y - 3, kx - SLIDER_X0, 6);
+      fill(sel || sliderDrag ? C_WHITE : C_GRAY); rect(kx - 4, y - 10, 8, 20);
+      txt(volPct + "%", W - 60, y, 14, soundOn ? C_YELLOW : C_DGRAY, RIGHT);
+    } else {
+      txt((sel ? "< " : "") + settingValue(r) + (sel ? " >" : ""), W - 60, y, 14, settingOn(r) ? C_YELLOW : C_GRAY, RIGHT);
+    }
+  }
+  if (setSel == SET_N - 1) menuBar(setY(SET_N - 1), 40);
+  txt(tr("back"), W / 2, setY(SET_N - 1), 20, setSel == SET_N - 1 ? C_YELLOW : C_GRAY, CENTER);
 }
 
 // =============================================================================
 //   TITLE
 // =============================================================================
+float rowY(int i) { return H - 150 + i * 46; }
+
+// act: 0 up, 1 down, 2 left, 3 right, 4 confirm
+void titleAct(int act) {
+  if (act == 0) { menuSel = (menuSel + 2) % 3; sfx(SF_MENU); }
+  else if (act == 1) { menuSel = (menuSel + 1) % 3; sfx(SF_MENU); }
+  else if (act == 2 || act == 3) {
+    int d = (act == 2) ? -1 : 1;
+    if (menuSel == 1) diffSel = (diffSel + 3 + d) % 3; else shipSel = (shipSel + 5 + d) % 5;
+    sfx(SF_MENU);
+  }
+  else if (act == 4) {
+    if (menuSel == 0) startGame();
+    else if (menuSel == 1) { diffSel = (diffSel + 1) % 3; sfx(SF_MENU); }
+    else openSettings();
+  }
+}
+
 void titleClick(float px, float py) {
-  if (inRect(px, py, 30, 604, 300, 48)) startGame();
-  else if (inRect(px, py, 342, 604, 168, 48)) openSettings();
-  else if (py > 250 && py < 350 && px < W / 2 - 70) { shipSel = (shipSel + 4) % 5; sfx(SF_MENU); }
-  else if (py > 250 && py < 350 && px > W / 2 + 70) { shipSel = (shipSel + 1) % 5; sfx(SF_MENU); }
-  else if (inRect(px, py, 30, 552, W - 60, 40)) { diffSel = (diffSel + 1) % 3; sfx(SF_MENU); }
+  float to = topOff();
+  for (int i = 0; i < 5; i++) {
+    if (inRect(px, py, W / 2 + (i - 2) * 68 - 32, 352 + to - 32, 64, 64)) { shipSel = i; sfx(SF_MENU); return; }
+  }
+  if (py > 210 + to && py < 310 + to) {
+    if (px < W / 2 - 70) { shipSel = (shipSel + 4) % 5; sfx(SF_MENU); return; }
+    if (px > W / 2 + 70) { shipSel = (shipSel + 1) % 5; sfx(SF_MENU); return; }
+  }
+  for (int i = 0; i < 3; i++) {
+    if (inRect(px, py, 0, rowY(i) - 24, W, 48)) { menuSel = i; titleAct(4); return; }
+  }
 }
 
 void drawTitle() {
-  fill(0, 0, 0, 105); rect(0, 0, W, H);                       // dim the scrolling space
-  int[] cols = { C_YELLOW, C_ORANGE, C_PINK, C_BLUE, C_WHITE };
-  waveText("HYPERION", W / 2, 100, 62, cols);
-  waveText("STRIKE", W / 2, 162, 54, cols);
+  dimmer(110);                                                  // calm the scrolling space behind the menu
+  float to = topOff();
+  if (pointerMoved()) for (int i = 0; i < 3; i++) if (inRect(mx(), my(), 0, rowY(i) - 24, W, 48)) menuSel = i;
 
-  // ---- ship card
-  card(30, 232, W - 60, 310, 140);
-  float by = 300 + sin(frameCount * 0.06) * 6;
-  for (int d = -2; d <= 2; d++) {
-    int idx = (shipSel + d + 50) % 5;
-    if (d == 0) {
-      spr(imgShipBig[idx], W / 2, by);
-      float fl = 8 + random(12);
-      fill(C_ORANGE); rect(W / 2 - 20, round(by) + 44, 10, round(fl)); rect(W / 2 + 10, round(by) + 44, 10, round(fl));
-      fill(C_YELLOW); rect(W / 2 - 18, round(by) + 44, 6, round(fl * 0.6)); rect(W / 2 + 12, round(by) + 44, 6, round(fl * 0.6));
+  // ---- wordmark: plain white, one gold accent
+  spaced("HYPERION", W / 2, 96 + to, 54, C_WHITE, 4);
+  fill(C_YELLOW); rect(W / 2 - 110, 130 + to, 220, 3);
+  spaced("STRIKE", W / 2, 162 + to, 26, C_YELLOW, 16);
+
+  // ---- selected ship
+  float by = 262 + to + sin(frameCount * 0.06) * 5;
+  spr(imgShipBig[shipSel], W / 2, by);
+  float fl = 8 + random(12);
+  fill(C_ORANGE); rect(W / 2 - 20, round(by) + 44, 10, round(fl)); rect(W / 2 + 10, round(by) + 44, 10, round(fl));
+  fill(C_YELLOW); rect(W / 2 - 18, round(by) + 44, 6, round(fl * 0.6)); rect(W / 2 + 12, round(by) + 44, 6, round(fl * 0.6));
+  if (idiv(frameCount, 20) % 2 == 0) {
+    txt("<", W / 2 - 100, 262 + to, 30, C_YELLOW, CENTER);
+    txt(">", W / 2 + 100, 262 + to, 30, C_YELLOW, CENTER);
+  }
+
+  // ---- ship tiles: the selected one gets the gold frame
+  for (int i = 0; i < 5; i++) {
+    float cx = W / 2 + (i - 2) * 68;
+    float cy = 352 + to;
+    if (i == shipSel) {
+      fill(255, 205, 76, 60); rect(cx - 30, cy - 30, 60, 60);
+      fill(C_YELLOW);
+      rect(cx - 30, cy - 30, 60, 2); rect(cx - 30, cy + 28, 60, 2); rect(cx - 30, cy - 30, 2, 60); rect(cx + 28, cy - 30, 2, 60);
+      spr(imgShip[i], cx, cy);
     } else {
-      spr(imgShip[idx], W / 2 + d * 110, 300 + (abs(d) - 1) * 10);
-      fill(C_NAVY, 130); rect(W / 2 + d * 110 - 24, 300 + (abs(d) - 1) * 10 - 24, 48, 48);
+      spr(imgShip[i], cx, cy);
+      fill(0, 0, 0, 120); rect(cx - 24, cy - 24, 48, 48);
     }
   }
-  if (idiv(frameCount, 20) % 2 == 0) {
-    txt("<", W / 2 - 90, 300, 34, C_YELLOW, CENTER);
-    txt(">", W / 2 + 90, 300, 34, C_YELLOW, CENTER);
-  }
-  txt(SHIP_NAME[shipSel], W / 2, 372, 28, C_WHITE, CENTER);
-  txt(tr("gun" + shipSel), W / 2, 402, 13, C_GRAY, CENTER);
-  txt(tr("skill" + shipSel), W / 2, 426, 13, C_PINK, CENTER);
-  txt(tr("skilltxt" + shipSel), W / 2, 446, 12, C_GRAY, CENTER);
+  txt(SHIP_NAME[shipSel], W / 2, 412 + to, 24, C_WHITE, CENTER);
+  txt(tr("gun" + shipSel), W / 2, 438 + to, 12, C_GRAY, CENTER);
+  txt(tr("skill" + shipSel), W / 2, 458 + to, 13, C_BLUE, CENTER);
   String[] lab = { tr("speed"), tr("hull"), tr("power") };
   for (int i = 0; i < 3; i++) {
-    txt(lab[i], 150, 480 + i * 20, 12, C_GRAY, LEFT);
-    for (int j = 0; j < 5; j++) { fill(j < SHIP_RATE[shipSel][i] ? C_GREEN : C_DGRAY); rect(250 + j * 24, 474 + i * 20, 20, 12); }
+    txt(lab[i], W / 2 - 96, 488 + to + i * 18, 11, C_GRAY, LEFT);
+    for (int j = 0; j < 5; j++) { fill(j < SHIP_RATE[shipSel][i] ? C_YELLOW : C_DGRAY); rect(W / 2 - 4 + j * 20, 484 + to + i * 18, 16, 8); }
   }
 
-  // ---- difficulty card
-  boolean hotD = mouseMode && inRect(mx(), my(), 30, 552, W - 60, 40);
-  card(30, 552, W - 60, 40, hotD ? 190 : 140);
-  txt(tr("difficulty"), 56, 572, 14, C_GRAY, LEFT);
-  txt("< " + tr("diff" + diffSel) + " >", W - 130, 572, 16, diffSel == 2 ? C_RED : (diffSel == 0 ? C_GREEN : C_YELLOW), CENTER);
-
-  // ---- buttons
-  button(30, 604, 300, 48, tr("start"), 22, C_WHITE, idiv(frameCount, 25) % 2 == 0 || (mouseMode && inRect(mx(), my(), 30, 604, 300, 48)));
-  button(342, 604, 168, 48, tr("settings"), 15, C_WHITE, mouseMode && inRect(mx(), my(), 342, 604, 168, 48));
-
-  txt(tr("highscore") + "  " + nf(hiScore, 8), W / 2, 680, 15, C_YELLOW, CENTER);
-  if (!isTouch()) txt(tr("hint_title"), W / 2, 704, 11, C_GRAY, CENTER);
+  // ---- menu
+  if (menuSel == 0) menuBar(rowY(0), 44);
+  txt(tr("start"), W / 2, rowY(0), 28, menuSel == 0 ? C_YELLOW : C_WHITE, CENTER);
+  if (menuSel == 1) menuBar(rowY(1), 40);
+  txt(tr("difficulty") + "   < " + tr("diff" + diffSel) + " >", W / 2, rowY(1), 18, menuSel == 1 ? C_YELLOW : C_GRAY, CENTER);
+  if (menuSel == 2) menuBar(rowY(2), 40);
+  txt(tr("settings"), W / 2, rowY(2), 18, menuSel == 2 ? C_YELLOW : C_GRAY, CENTER);
+  txt(tr("highscore") + "  " + nf(hiScore, 8), W / 2, H - 18, 12, C_GRAY, CENTER);
 }
 
 // =============================================================================

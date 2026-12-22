@@ -11,7 +11,7 @@
 
 <p align="center">
   <img src="docs/screenshots/title.png" width="30%" alt="Title and ship select screen">
-  <img src="docs/screenshots/gameplay.png" width="30%" alt="Stage 1 gameplay with combo and skill ring">
+  <img src="docs/screenshots/gameplay.png" width="30%" alt="Stage 1 gameplay with combo and skill bar">
   <img src="docs/screenshots/boss.png" width="30%" alt="Boss fight against the Mothership">
 </p>
 
@@ -28,7 +28,7 @@ Dodge bullet patterns, graze close calls for energy, chain kills into a combo mu
 - **3 difficulties** and **endless loops** after you save the galaxy.
 - **Auto-pause** when the window or tab loses focus.
 - **Persistent high score**, saved in your browser (web) or next to the sketch (Processing).
-- **Settings menu** (`O` or the SETTINGS button): sound and volume, screen shake, flash effects, particles, hitbox display, and **English / Bahasa Indonesia**. Saved between sessions.
+- **Settings menu** (from the title or pause menu): sound with a volume slider, screen shake, flash effects, particles, hitbox display, which side the touch skill button sits on, and **English / Bahasa Indonesia**. Saved between sessions.
 - **Boss rewards stay on screen** after a boss falls: fly through them yourself, or press `Enter` / click to collect everything and continue.
 
 ## Play
@@ -71,16 +71,14 @@ The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from t
 | Move | Arrow keys / `WASD` | Move the pointer — the ship follows it | Drag — the ship floats just above your finger |
 | Fire | `Space` / `Z` / `J` (hold) | Left click (hold) | Automatic while a finger is down |
 | Focus (slow + show hitbox) | `Shift` / `C` (hold) | — | — |
-| Skill (when the ring is full) | `X` / `K` | Right click | Tap the skill ring (bottom-right) |
-| Pause | `P` / `Esc` | Middle click | Tap the pause icon (top-left) |
-| Resume | `P` / `Esc` | Click RESUME | Tap RESUME |
-| Settings (title or pause) | `O` | Click SETTINGS | Tap SETTINGS |
+| Skill (when the energy bar is full) | `X` / `K` | Right click | Tap the SKILL button (bottom-left by default, switchable in Settings) |
+| Pause | `P` / `Esc` | Middle click, or the pause icon (bottom-right) | Tap the pause icon (bottom-right) |
+| Menus (title, pause, settings) | `W` `S` / arrows to move, `A` `D` / arrows to change, `Enter` / `Space` / `F` to confirm, `Esc` to go back | Hover and click | Tap |
 | Collect drops and continue (after a boss) | `Enter` | Left click | Tap anywhere |
-| Quit to title (while paused) | `Q` | — | — |
 | Mute sound | `M` | — | — (use Settings) |
-| Fullscreen *(web only)* | `F` | — | — |
+| Fullscreen *(web only, during play)* | `F` | — | — |
 
-**Title screen:** `←` / `→` (or `1`–`5`) pick a ship, `↑` / `↓` pick the difficulty, `Enter` starts. You can also click or tap the ships, the difficulty row and the START / SETTINGS buttons.
+**Title screen:** `A` / `D` pick a ship, `W` / `S` move between START, DIFFICULTY and SETTINGS, and `Enter` confirms. You can also click or tap the ship tiles and the menu rows.
 
 Keyboard and mouse can be mixed. Moving the mouse switches to mouse steering, and pressing a movement key switches back.
 
@@ -91,7 +89,7 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 - **Hitbox:** your real hitbox is only a few pixels wide. Hold **Focus** to slow down and see it.
 - **Graze:** flying close to a bullet without being hit gives bonus score and charges your skill.
 - **Combo:** every kill extends a 2.5 s combo timer. The multiplier is `1 + combo / 5`, capped at **x8**. Getting hit resets it.
-- **Skill energy:** the ring in the bottom-right fills from kills, grazes, damage dealt to bosses and Energy pickups. When it is full, use your skill.
+- **Skill energy:** the energy bar at the top left fills from kills, grazes, damage dealt to bosses and Energy pickups. When it is full, use your skill.
 - **Weapon level:** weapon pickups raise your weapon from level 1 to 5. Losing a life drops it by one level.
 - **Lives and hull:** each life has a number of hearts (hull). Run out of hearts and you lose a life, then respawn with 3.5 s of invulnerability.
 
@@ -99,16 +97,14 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 
 | Where | What |
 |---|---|
-| Top left | Pause button, then a score card |
-| Top centre | Stage number and high score |
-| Top right | Coins collected and combo multiplier with its timer bar |
-| Under the top cards | Boss name and health bar (phase markers at 66% and 33%) |
-| Bottom left | Hull hearts, remaining lives, ship name |
-| Bottom centre | Weapon level pips |
-| Above the hull card | Active power-up icons with timers |
-| Bottom right | Skill energy ring |
+| Top left | Ship name and lives, hull hearts, skill energy bar, weapon level |
+| Top right | Stage, score, high score, coins and combo with its timer bar |
+| Under the top | Boss name and health bar (phase markers at 66% and 33%) |
+| Bottom centre | Active power-up icons with timers |
+| Bottom right | Pause button |
+| Bottom left *(touch only)* | Skill button — it fills as your energy builds |
 
-The HUD uses small translucent cards instead of solid bars, so the playfield stays visible behind it.
+The HUD is plain text and thin bars drawn over the game, with no panels. On tall phone screens the web version makes the playfield taller (up to 540 × 880) so it uses more of the screen.
 
 ## Ships
 

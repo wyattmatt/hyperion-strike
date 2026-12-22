@@ -18,7 +18,7 @@
     :root { --gap: 16px; }
     html, body {
       margin: 0; height: 100%; overflow: hidden;
-      background: #05070f radial-gradient(ellipse at 50% 35%, #0e1a3a 0%, #070c1c 55%, #04060d 100%) fixed; color: #8fa3bf;
+      background: #05070f; color: #8fa3bf;
       font-family: Consolas, "DejaVu Sans Mono", Menlo, "Courier New", monospace;
       -webkit-user-select: none; user-select: none;
       -webkit-tap-highlight-color: transparent; touch-action: none;
@@ -34,14 +34,17 @@
     canvas {
       display: block;
       image-rendering: pixelated;
-      border-radius: 12px;
-      box-shadow: 0 0 0 2px #1a2c54, 0 0 40px rgba(78, 168, 232, .18);
+      border-radius: 10px;
       background: #070b1e;
     }
     #loading {
-      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      color: #ffcd4c; font-size: 22px; letter-spacing: 4px; line-height: 1.2; min-width: 320px; min-height: 420px;
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; color: #e8edf5; font-size: 16px; letter-spacing: 3px; min-width: 280px; min-height: 420px;
     }
+    #loading .bar { width: 200px; height: 6px; background: #1a2238; border-radius: 3px; overflow: hidden; }
+    #loading .bar i { display: block; width: 0; height: 100%; background: #ffcd4c; transition: width .15s linear; }
+    #loading .dots::after { content: ''; animation: dots 1.2s steps(1, end) infinite; }
+    @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
     #foot { font-size: 12px; line-height: 1.5; padding: 10px 10px 0; text-align: center; opacity: .75; }
     #foot a { color: #4ea8e8; text-decoration: none; }
     #foot a:hover { text-decoration: underline; }
@@ -51,11 +54,9 @@
 </head>
 <body>
   <div id="wrap">
-    <div id="game"><div id="loading">LOADING<span id="pct"></span></div></div>
+    <div id="game"><div id="loading"><div>Loading<span class="dots"></span></div><div class="bar"><i id="barfill"></i></div></div></div>
     <div id="foot">
-      <b>Move</b> arrows/WASD or mouse &middot; <b>Fire</b> space or left click &middot; <b>Focus</b> shift &middot;
-      <b>Skill</b> X or right click &middot; <b>Pause</b> P &middot; <b>Mute</b> M &middot; <b>Fullscreen</b> F<br>
-      Touch: drag to steer &amp; auto-fire, tap the ring for your skill &middot;
+      <b>WASD</b> / arrows move &middot; <b>Space</b> fire &middot; <b>X</b> skill &middot; <b>Shift</b> focus &middot; <b>P</b> pause &middot;
       <a href="https://github.com/wyattmatt/hyperion-strike">source on GitHub</a> &middot; MIT
     </div>
   </div>
