@@ -6,24 +6,35 @@
   <title>Hyperion Strike — retro arcade shoot 'em up</title>
   <meta name="description" content="A retro vertical arcade shoot 'em up. Five ships, five stages, five bosses and endless loops. Play it in your browser — keyboard, mouse or touch.">
   <meta name="theme-color" content="#05070f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Hyperion Strike">
   <meta property="og:description" content="A retro vertical arcade shoot 'em up — play it in your browser.">
   <meta property="og:image" content="https://wyattmatt.github.io/hyperion-strike/docs/screenshots/title.png">
   <link rel="icon" type="image/png" href="assets/player_dart_blue.png">
   <style>
+    :root { --gap: 16px; }
     html, body {
       margin: 0; height: 100%; overflow: hidden;
-      background: #05070f; color: #8fa3bf;
+      background: #05070f radial-gradient(ellipse at 50% 35%, #0e1a3a 0%, #070c1c 55%, #04060d 100%) fixed; color: #8fa3bf;
       font-family: Consolas, "DejaVu Sans Mono", Menlo, "Courier New", monospace;
       -webkit-user-select: none; user-select: none;
       -webkit-tap-highlight-color: transparent; touch-action: none;
     }
-    #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+    #wrap {
+      box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100vh; height: 100dvh; width: 100%;
+      padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+               max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+    }
+    @media (max-width: 620px), (pointer: coarse) { :root { --gap: 10px; } }
     #game { position: relative; line-height: 0; }
     canvas {
       display: block;
       image-rendering: pixelated;
+      border-radius: 12px;
       box-shadow: 0 0 0 2px #1a2c54, 0 0 40px rgba(78, 168, 232, .18);
       background: #070b1e;
     }
@@ -31,7 +42,7 @@
       position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
       color: #ffcd4c; font-size: 22px; letter-spacing: 4px; line-height: 1.2; min-width: 320px; min-height: 420px;
     }
-    #foot { font-size: 12px; line-height: 1.5; padding: 6px 10px 4px; text-align: center; opacity: .75; }
+    #foot { font-size: 12px; line-height: 1.5; padding: 10px 10px 0; text-align: center; opacity: .75; }
     #foot a { color: #4ea8e8; text-decoration: none; }
     #foot a:hover { text-decoration: underline; }
     #foot b { color: #ffcd4c; font-weight: normal; }

@@ -1,5 +1,5 @@
 // =============================================================================
-//   S T A R F I E L D   D E F E N D E R
+//   H Y P E R I O N   S T R I K E
 //   A retro vertical arcade shoot 'em up for Processing 4 (Java mode)
 //
 //   The PNG sprites are looked up in the repository's shared "assets" folder
@@ -10,7 +10,7 @@
 //     Fire ........ SPACE / Z / J   (hold)
 //     Focus ....... SHIFT / C       (hold: slow, precise movement + shows hitbox)
 //     Skill ....... X / K           (when the energy ring is full)
-//     Pause ....... P / ESC         Mute: M
+//     Pause ....... P / ESC         Mute: M     Settings: O
 //     MOUSE ....... move = steer ship, LEFT click = fire, RIGHT click = skill,
 //                   MIDDLE click = pause  (menus are clickable too)
 //     Title ....... LEFT/RIGHT pick ship, UP/DOWN pick difficulty, ENTER start
@@ -37,27 +37,16 @@ final int C_WHITE = 0xFFFFFFFF, C_BLACK = 0xFF000000, C_NAVY = 0xFF1A2C54,
 String[] SHIP_NAME  = { "DART", "WIDE", "ROCKET", "AEGIS", "ORBIT" };
 String[] SHIP_FILE  = { "player_dart_blue.png", "player_wide_red.png", "player_rocket_yellow.png",
                         "player_shuttle_green.png", "player_UFO_white.png" };
-String[] SHIP_GUN   = { "Twin rapid blasters", "Wide fan cannon", "Heavy shot + homing missiles",
-                        "Plasma cannons + drones", "Piercing laser needles" };
-String[] SHIP_SKILL = { "CHAIN LIGHTNING", "HYPER LASER", "MISSILE BARRAGE", "SPIKY SHIELD", "GRAVITY NOVA" };
-String[] SHIP_SKILL_TXT = { "Arcs of lightning strike 10 foes",
-                            "A 2.5s beam melts everything ahead",
-                            "A swarm of 16 homing missiles",
-                            "5s of invulnerable razor armor",
-                            "Shockwave wipes bullets, hurts all" };
 float[] SHIP_SPD   = { 5.2, 4.5, 4.1, 3.7, 4.7 };
 int[]   SHIP_HP    = { 3, 4, 4, 6, 3 };
 int[]   SHIP_DELAY = { 5, 7, 8, 6, 11 };
 int[][] SHIP_RATE  = { {5, 2, 4}, {3, 3, 4}, {3, 3, 3}, {2, 5, 3}, {4, 2, 5} };   // speed, hull, power (1..5)
 
-String[] DIFF_NAME = { "EASY", "NORMAL", "HARD" };
 float[]  D_HP      = { 0.8, 1.0, 1.3 };
 float[]  D_BSPD    = { 0.85, 1.0, 1.15 };
 float[]  D_FIRE    = { 0.75, 1.0, 1.3 };
 int[]    D_LIVES   = { 5, 3, 2 };
 
-String[] STAGE_NAME = { "ASTEROID BELT", "ORBITAL BLOCKADE", "HIVE NEBULA", "ABYSSAL RIFT", "CELESTIAL CORE" };
-String[] BOSS_NAME  = { "ARMORED GLIDER", "MOTHERSHIP", "QUEEN WASP", "COSMIC KRAKEN", "STAR GODDESS" };
 
 // ------------------------------------------------------------------- state
 int state = ST_TITLE, stateT = 0;
@@ -107,6 +96,7 @@ void setup() {
   loadAssets();
   initSound();
   loadHiScore();
+  loadSettings();
   buildBg(0);
   for (int i = 0; i < 90; i++) stars.add(new Star(true));
   player = new Player(shipSel);
@@ -116,7 +106,7 @@ void draw() {
   updateCursor();
   if (paused && state >= ST_INTRO && state <= ST_CLEAR) {
     render();
-    drawPauseOverlay();
+    if (inSettings) drawSettings(); else drawPauseOverlay();
     return;
   }
   if (hitStop > 0) hitStop--; else update();
@@ -159,7 +149,7 @@ void update() {
       break;
     case ST_CLEAR:
       updateWorld();
-      if (stateT > 330) nextStage();
+      if (stateT > 600) nextStage();
       break;
     case ST_OVER:
       updateWorld();
@@ -327,7 +317,14 @@ void focusLost() {
 
 void onKeyDown(int c) {
   boolean confirm = (c == ENTER || c == RETURN || c == 32);
-  if (c == 'M') { soundOn = !soundOn; return; }
+  if (c == 'M') { soundOn = !soundOn; saveSettings(); return; }
+  if (inSettings) {                                           // settings menu swallows the keys
+    int a = (c == UP || c == 'W') ? 0 : (c == DOWN || c == 'S') ? 1 : (c == LEFT || c == 'A') ? 2 :
+            (c == RIGHT || c == 'D') ? 3 : (c == ENTER || c == RETURN || c == 32) ? 4 : (c == ESC || c == BACKSPACE) ? 5 : -1;
+    if (a >= 0) settingsAct(a);
+    return;
+  }
+  if (c == 'O' && (state == ST_TITLE || paused)) { openSettings(); return; }
   if (c == 'X' || c == 'K') skillReq = true;
 
   if (state == ST_TITLE) {
@@ -354,14 +351,16 @@ void mouseDragged() { mouseMode = true; }
 
 void mousePressed() {
   mouseMode = true;
+  if (inSettings) { if (mouseButton == LEFT) settingsClick(mouseX, mouseY); return; }
   if (mouseButton == CENTER) {
     if (state >= ST_INTRO && state <= ST_CLEAR) togglePause();
     return;
   }
-  if (state == ST_TITLE) { titleClick(); return; }
+  if (state == ST_TITLE) { if (mouseButton == LEFT) titleClick(mouseX, mouseY); return; }
   if (state == ST_OVER)  { if (stateT > 70) toTitle(); return; }
   if (state == ST_WIN)   { if (stateT > 100) startStage(stage + 1); return; }
-  if (paused) { togglePause(); return; }
+  if (paused) { if (mouseButton == LEFT) pauseClick(mouseX, mouseY); return; }
+  if (mouseButton == LEFT && hudClick(mouseX, mouseY)) return;
   if (mouseButton == RIGHT) skillReq = true;
   else if (mouseButton == LEFT) {
     mFire = true;
@@ -373,13 +372,6 @@ void mouseReleased() {
   if (mouseButton == LEFT) mFire = false;
 }
 
-void titleClick() {
-  if (mouseY > 250 && mouseY < 350 && mouseX < W / 2 - 70)      { shipSel = (shipSel + 4) % 5; sfx(SF_MENU); }
-  else if (mouseY > 250 && mouseY < 350 && mouseX > W / 2 + 70) { shipSel = (shipSel + 1) % 5; sfx(SF_MENU); }
-  else if (mouseY > 525 && mouseY < 570)                        { diffSel = (diffSel + 1) % 3; sfx(SF_MENU); }
-  else startGame();
-}
-
 // hide the pointer while the mouse is steering the ship
 void updateCursor() {
   boolean hide = mouseMode && !paused && state >= ST_INTRO && state <= ST_CLEAR;
@@ -388,6 +380,38 @@ void updateCursor() {
 }
 
 // ------------------------------------------------------------- hi-score io
+float mx() { return mouseX; }
+float my() { return mouseY; }
+boolean isTouch() { return false; }
+int slen(String s) { return s.length(); }
+int detectLang() {
+  String l = java.util.Locale.getDefault().getLanguage();
+  return (l.equals("in") || l.equals("id")) ? 1 : 0;
+}
+
+float sfxGain = 1.0;
+void applyVolume() { sfxGain = VOL_PCT[volIdx] / 75.0; }
+void applyLanguage() { }
+
+void loadSettings() {
+  String s = "";
+  try {
+    File f = new File(sketchPath("settings.txt"));
+    if (f.exists()) {
+      String[] l = loadStrings(f.getAbsolutePath());
+      if (l != null && l.length > 0) s = l[0];
+    }
+  } catch (Exception e) { }
+  settingsDecode(s);
+  applyVolume();
+}
+
+void saveSettings() {
+  try {
+    saveStrings(sketchPath("settings.txt"), new String[] { settingsEncode() });
+  } catch (Exception e) { }
+}
+
 void loadHiScore() {
   try {
     File f = new File(sketchPath("highscore.txt"));
@@ -1292,7 +1316,7 @@ class Player {
       ellipse(round(x), round(y), 62 + sin(frameCount * 0.3) * 4, 62 + sin(frameCount * 0.3) * 4);
       noStroke();
     }
-    if (kFocus) {
+    if (kFocus || optHitbox) {
       sprRot(imgCross, x, y, frameCount * 0.04);
       rectC(x, y, 8, 8, C_RED);
       rectC(x, y, 4, 4, C_WHITE);
@@ -1811,7 +1835,7 @@ void runSpawner() {
     boolean storm = (theme == 0 && stageTime > 1500 && stageTime < 1950)
                  || (theme == 2 && stageTime > 1200 && stageTime < 1500)
                  || (theme == 4 && stageTime > 2000 && stageTime < 2300);
-    if (storm && stormT == 0) { stormT = 1; fxText(W / 2, 140, "ASTEROID STORM!", C_ORANGE); sfx(SF_WARN); }
+    if (storm && stormT == 0) { stormT = 1; fxText(W / 2, 140, tr("fx_storm"), C_ORANGE); sfx(SF_WARN); }
     spawnAsteroid(random(30, W - 30), -70, (int)random(3) == 0 ? 0 : (int)random(1, 3));
     asteroidT = storm ? 18 : (int)(base[theme] * random(0.7, 1.3));
   }
@@ -1901,15 +1925,15 @@ class Pickup {
     if (player != null && player.alive) {
       float mr = isItem() ? 46 : (player.type == 4 ? 150 : 92);
       float d2 = dist2(x, y, player.x, player.y);
-      boolean sweep = (state == ST_CLEAR);   // boss down: vacuum up everything on screen
-      if ((sweep || d2 < mr * mr) && age > 14) {
+      if (d2 < mr * mr && age > 14) {
         float d = sqrt(d2) + 0.001;
-        float pull = sweep ? min(d, 9 + stateT * 0.12) : 6.5;
+        float pull = 6.5;
         x += (player.x - x) / d * pull;
         y += (player.y - y) / d * pull;
       }
     }
-    if (y > H + 40) dead = true;
+    if (state == ST_CLEAR) { if (y > H - 120) { y = H - 120; vy = 0; } }   // boss down: drops wait to be collected
+    else if (y > H + 40) dead = true;
   }
 
   void collect() {
@@ -1923,19 +1947,19 @@ class Pickup {
       case P_JEWEL:  addScore(1000); sfx(SF_COIN); fxText(x, y - 14, "+1000", C_PINK); break;
       case P_ORE:    addScore(300);  sfx(SF_COIN); fxText(x, y - 14, "+300", C_BLUE); break;
       case P_WEAPON:
-        if (p.wl < 5) { p.wl++; fxText(x, y - 20, "WEAPON LV" + p.wl, C_YELLOW); }
-        else { addScore(2000); p.gainEnergy(25); fxText(x, y - 20, "MAX! +2000", C_YELLOW); }
+        if (p.wl < 5) { p.wl++; fxText(x, y - 20, tr("fx_weapon") + p.wl, C_YELLOW); }
+        else { addScore(2000); p.gainEnergy(25); fxText(x, y - 20, tr("fx_max"), C_YELLOW); }
         sfx(SF_POWER); break;
       case P_HEART:
-        if (p.hp < p.hpMax) { p.hp++; fxText(x, y - 20, "HULL +1", C_PINK); }
+        if (p.hp < p.hpMax) { p.hp++; fxText(x, y - 20, tr("fx_hull"), C_PINK); }
         else { addScore(1000); fxText(x, y - 20, "+1000", C_PINK); }
         sfx(SF_POWER); break;
-      case P_SHIELD: p.shieldHits = min(3, p.shieldHits + 2); fxText(x, y - 20, "SHIELD", C_BLUE); sfx(SF_POWER); break;
-      case P_SPIKY:  p.spikyT = 660; fxText(x, y - 20, "SPIKY ARMOR", C_RED); sfx(SF_POWER); break;
-      case P_HELPER: p.helperT = 1800; fxText(x, y - 20, "WINGMEN", C_GRAY); sfx(SF_POWER); break;
-      case P_ENERGY: p.gainEnergy(50); fxText(x, y - 20, "ENERGY +50", C_PURPLE); sfx(SF_POWER); break;
-      case P_RAPID:  p.rapidT = 900; fxText(x, y - 20, "RAPID FIRE", C_ORANGE); sfx(SF_POWER); break;
-      case P_INVINC: p.invincT = 420; fxText(x, y - 20, "INVINCIBLE", C_YELLOW); sfx(SF_POWER); break;
+      case P_SHIELD: p.shieldHits = min(3, p.shieldHits + 2); fxText(x, y - 20, tr("fx_shield"), C_BLUE); sfx(SF_POWER); break;
+      case P_SPIKY:  p.spikyT = 660; fxText(x, y - 20, tr("fx_spiky"), C_RED); sfx(SF_POWER); break;
+      case P_HELPER: p.helperT = 1800; fxText(x, y - 20, tr("fx_wing"), C_GRAY); sfx(SF_POWER); break;
+      case P_ENERGY: p.gainEnergy(50); fxText(x, y - 20, tr("fx_energy"), C_PURPLE); sfx(SF_POWER); break;
+      case P_RAPID:  p.rapidT = 900; fxText(x, y - 20, tr("fx_rapid"), C_ORANGE); sfx(SF_POWER); break;
+      case P_INVINC: p.invincT = 420; fxText(x, y - 20, tr("fx_invinc"), C_YELLOW); sfx(SF_POWER); break;
       case P_LIFE:   p.lives = min(9, p.lives + 1); fxText(x, y - 20, "1UP!", C_GREEN); sfx(SF_POWER); break;
     }
     if (type <= P_COIN_G) comboT = max(comboT, 80);
@@ -2057,7 +2081,7 @@ class Boss {
       shake = 10; flashT = 6; flashCol = 0xFFFFFFFF;
       fxRing(x, y, 160, C_WHITE, 24);
       sfx(SF_BIGBOOM);
-      fxText(x, y + 80, "PHASE " + (phase + 1), C_ORANGE);
+      fxText(x, y + 80, tr("fx_phase") + " " + (phase + 1), C_ORANGE);
     }
     if (frameCount % 4 == 0) sfx(SF_HIT);
   }
@@ -2444,6 +2468,7 @@ void fxExplosionBig(float x, float y) {
 }
 
 void fxSpark(float x, float y, int ci, int n) {
+  if (optLowFx) n = (n + 1) / 2;
   for (int i = 0; i < n; i++) {
     FX f = new FX();
     f.kind = 1; f.x = x; f.y = y;
@@ -2470,6 +2495,7 @@ void fxRing(float x, float y, float r1, int c, int life) {
 }
 
 void fxSmoke(float x, float y) {
+  if (optLowFx) return;
   FX f = new FX();
   f.kind = 5; f.x = x; f.y = y; f.vy = 0.3; f.life = 14; f.fr = new PImage[] { imgSmoke[0], imgSmoke[1] };
   addFX(f);
@@ -2528,7 +2554,7 @@ void render() {
   for (int i = 0; i < stars.size(); i++) stars.get(i).display();
 
   pushMatrix();
-  if (shake > 0) translate(random(-shake, shake), random(-shake, shake));
+  if (shake > 0 && optShake) translate(random(-shake, shake), random(-shake, shake));
   if (state == ST_TITLE) {
     for (int i = 0; i < enemies.size(); i++) enemies.get(i).display();
   } else {
@@ -2544,159 +2570,468 @@ void render() {
   for (int i = 0; i < fxs.size(); i++) fxs.get(i).display();
   popMatrix();
 
-  if (flashT > 0) { fill((flashCol & 0xFFFFFF) | (min(255, flashT * 28) << 24)); rect(0, 0, W, H); }
+  if (flashT > 0 && optFlash) { fill((flashCol & 0xFFFFFF) | (min(255, flashT * 28) << 24)); rect(0, 0, W, H); }
 
   if (state == ST_TITLE) drawTitle();
-  else { drawHUD(); drawOverlays(); }
+  else {
+    drawHUD(); drawOverlays();
+    if (state == ST_CLEAR) {                       // keep the drops and your ship visible above the result card
+      for (int i = 0; i < pickups.size(); i++) pickups.get(i).display();
+      if (player != null) player.display();
+    }
+  }
+  if (inSettings && state == ST_TITLE) drawSettings();
+}
+
+// =============================================================================
+//   LANGUAGE  (EN / ID)      each entry is  key|English|Indonesia
+// =============================================================================
+String[] LANG_TABLE = {
+  "score|SCORE|SKOR", "stage|STAGE|TAHAP", "hi|HI|REKOR", "combo|COMBO|KOMBO",
+  "weapon|WEAPON|SENJATA", "skillready|SKILL READY|SKILL SIAP",
+  "start|START|MULAI", "settings|SETTINGS|PENGATURAN", "highscore|HIGH SCORE|SKOR TERTINGGI",
+  "speed|SPEED|KECEPATAN", "hull|HULL|BADAN", "power|POWER|DAYA", "difficulty|DIFFICULTY|KESULITAN",
+  "diff0|EASY|MUDAH", "diff1|NORMAL|NORMAL", "diff2|HARD|SULIT",
+  "hint_title|LEFT/RIGHT ship   UP/DOWN level   O settings|KIRI/KANAN kapal   ATAS/BAWAH level   O pengaturan",
+  "gun0|Twin rapid blasters|Dua senapan tembak cepat", "gun1|Wide fan cannon|Meriam sebar lebar",
+  "gun2|Heavy shot + homing missiles|Tembakan berat + rudal pelacak", "gun3|Plasma cannons + drones|Meriam plasma + drone",
+  "gun4|Piercing laser needles|Jarum laser tembus",
+  "skill0|CHAIN LIGHTNING|PETIR BERANTAI", "skill1|HYPER LASER|LASER HIPER", "skill2|MISSILE BARRAGE|HUJAN RUDAL",
+  "skill3|SPIKY SHIELD|PERISAI DURI", "skill4|GRAVITY NOVA|NOVA GRAVITASI",
+  "skilltxt0|Arcs of lightning strike 10 foes|Petir menyambar 10 musuh",
+  "skilltxt1|A 2.5s beam melts everything ahead|Sinar 2,5 dtk melumat semua di depan",
+  "skilltxt2|A swarm of 16 homing missiles|16 rudal pelacak sekaligus",
+  "skilltxt3|5s of invulnerable razor armor|5 dtk zirah tajam yang kebal",
+  "skilltxt4|Shockwave wipes bullets, hurts all|Gelombang kejut hapus peluru",
+  "stn0|ASTEROID BELT|SABUK ASTEROID", "stn1|ORBITAL BLOCKADE|BLOKADE ORBIT", "stn2|HIVE NEBULA|NEBULA SARANG",
+  "stn3|ABYSSAL RIFT|CELAH JURANG", "stn4|CELESTIAL CORE|INTI LANGIT",
+  "boss0|ARMORED GLIDER|PELUNCUR BAJA", "boss1|MOTHERSHIP|KAPAL INDUK", "boss2|QUEEN WASP|RATU TAWON",
+  "boss3|COSMIC KRAKEN|KRAKEN KOSMIK", "boss4|STAR GODDESS|DEWI BINTANG",
+  "stageclear|STAGE CLEAR|TAHAP SELESAI", "bossbonus|BOSS BONUS|BONUS BOS", "hullbonus|HULL BONUS|BONUS BADAN",
+  "nodmg|NO DAMAGE BONUS|BONUS TANPA LUKA", "collect|COLLECT & CONTINUE|AMBIL & LANJUT",
+  "warning|WARNING|PERINGATAN", "loop|LOOP|PUTARAN", "gameover|GAME OVER|GAME OVER",
+  "best|BEST|TERBAIK", "newhi|NEW HIGH SCORE!|REKOR BARU!", "coins|COINS|KOIN", "maxcombo|MAX COMBO|KOMBO MAKS",
+  "graze|GRAZE|SENGGOL", "reached|REACHED STAGE|SAMPAI TAHAP",
+  "cont_k|PRESS ENTER|TEKAN ENTER", "cont_t|TAP TO CONTINUE|KETUK UNTUK LANJUT",
+  "win1|YOU SAVED|KAMU SELAMATKAN", "win2|THE GALAXY!|GALAKSI!", "finalscore|FINAL SCORE|SKOR AKHIR",
+  "invasion|THE INVASION RETURNS STRONGER...|INVASI KEMBALI LEBIH KUAT...",
+  "loop_k|PRESS ENTER FOR LOOP|TEKAN ENTER: PUTARAN", "loop_t|TAP FOR LOOP|KETUK: PUTARAN",
+  "paused|PAUSED|JEDA", "resume|RESUME  [P]|LANJUT  [P]", "opts|SETTINGS  [O]|PENGATURAN  [O]",
+  "quit|QUIT TO TITLE  [Q]|KE MENU UTAMA  [Q]",
+  "ctl1|MOVE arrows/WASD   FIRE space/Z/J|GERAK panah/WASD   TEMBAK spasi/Z/J",
+  "ctl2|FOCUS shift/C   SKILL X/K|FOKUS shift/C   SKILL X/K",
+  "ctl3|MOUSE: move, LEFT fire, RIGHT skill|MOUSE: gerak, KIRI tembak, KANAN skill",
+  "sec_sound|SOUND|SUARA", "set_sfx|Sound effects|Efek suara", "set_vol|Volume|Volume",
+  "sec_gfx|GRAPHICS|GRAFIK", "set_shake|Screen shake|Getaran layar", "set_flash|Flash effects|Efek kilat",
+  "set_fx|Particles|Partikel", "set_hit|Hitbox|Hitbox",
+  "sec_lang|LANGUAGE|BAHASA", "set_lang|Language|Bahasa", "back|BACK|KEMBALI",
+  "on|ON|NYALA", "off|OFF|MATI", "fxfull|FULL|PENUH", "fxlow|LOW|RENDAH",
+  "hitfocus|FOCUS ONLY|HANYA FOKUS", "hitalways|ALWAYS|SELALU",
+  "hint_set|UP/DOWN select   LEFT/RIGHT change   ESC back|ATAS/BAWAH pilih   KIRI/KANAN ubah   ESC kembali",
+  "fx_weapon|WEAPON LV|SENJATA LV", "fx_max|MAX! +2000|MAKS! +2000", "fx_hull|HULL +1|BADAN +1",
+  "fx_shield|SHIELD|PERISAI", "fx_spiky|SPIKY ARMOR|ZIRAH DURI", "fx_wing|WINGMEN|PENGAWAL",
+  "fx_energy|ENERGY +50|ENERGI +50", "fx_rapid|RAPID FIRE|TEMBAK CEPAT", "fx_invinc|INVINCIBLE|KEBAL",
+  "fx_storm|ASTEROID STORM!|BADAI ASTEROID!", "fx_phase|PHASE|FASE"
+};
+
+int lang = 0;                 // 0 = English, 1 = Indonesian
+
+String tr(String k) {
+  String pre = k + "|";
+  for (int i = 0; i < LANG_TABLE.length; i++) {
+    String e = LANG_TABLE[i];
+    if (e.startsWith(pre)) {
+      int a = e.indexOf("|") + 1;
+      int b = e.indexOf("|", a);
+      if (lang == 1) return e.substring(b + 1);
+      return e.substring(a, b);
+    }
+  }
+  return k;
+}
+
+String contLabel() { return tr(isTouch() ? "cont_t" : "cont_k"); }
+
+// =============================================================================
+//   SETTINGS  (kept between sessions)
+// =============================================================================
+boolean optShake = true;
+boolean optFlash = true;
+boolean optLowFx = false;
+boolean optHitbox = false;
+int volIdx = 2;
+boolean inSettings = false;
+int setSel = 0;
+int[] VOL_PCT = { 25, 50, 75, 100 };
+int[] SET_Y = { 176, 216, 304, 344, 384, 424, 512 };
+
+String settingsEncode() {
+  return "snd=" + (soundOn ? 1 : 0) + ";vol=" + volIdx + ";shk=" + (optShake ? 1 : 0) + ";fls=" + (optFlash ? 1 : 0)
+       + ";low=" + (optLowFx ? 1 : 0) + ";hit=" + (optHitbox ? 1 : 0) + ";lng=" + lang + ";";
+}
+
+int kvGet(String s, String key, int def) {
+  String pre = key + "=";
+  int i = s.indexOf(pre);
+  if (i < 0) return def;
+  int j = s.indexOf(";", i);
+  if (j < 0) j = slen(s);
+  int v = int(s.substring(i + slen(pre), j));
+  return (v >= 0 && v <= 9) ? v : def;
+}
+
+void settingsDecode(String s) {
+  soundOn = kvGet(s, "snd", 1) == 1;
+  volIdx = constrain(kvGet(s, "vol", 2), 0, 3);
+  optShake = kvGet(s, "shk", 1) == 1;
+  optFlash = kvGet(s, "fls", 1) == 1;
+  optLowFx = kvGet(s, "low", 0) == 1;
+  optHitbox = kvGet(s, "hit", 0) == 1;
+  lang = constrain(kvGet(s, "lng", detectLang()), 0, 1);
+}
+
+void openSettings() { inSettings = true; setSel = 0; sfx(SF_MENU); }
+void closeSettings() { inSettings = false; saveSettings(); sfx(SF_MENU); }
+
+void changeSetting(int r, int dir) {
+  switch (r) {
+    case 0: soundOn = !soundOn; break;
+    case 1: volIdx = (volIdx + dir + 4) % 4; applyVolume(); break;
+    case 2: optShake = !optShake; break;
+    case 3: optFlash = !optFlash; break;
+    case 4: optLowFx = !optLowFx; break;
+    case 5: optHitbox = !optHitbox; break;
+    case 6: lang = 1 - lang; applyLanguage(); break;
+  }
+  saveSettings();
+  sfx(SF_MENU);
+}
+
+// act: 0 up, 1 down, 2 left, 3 right, 4 confirm, 5 back
+void settingsAct(int act) {
+  if (act == 0) { setSel = (setSel + 7) % 8; sfx(SF_MENU); }
+  else if (act == 1) { setSel = (setSel + 1) % 8; sfx(SF_MENU); }
+  else if (act == 2) { if (setSel < 7) changeSetting(setSel, -1); }
+  else if (act == 3) { if (setSel < 7) changeSetting(setSel, 1); }
+  else if (act == 4) { if (setSel == 7) closeSettings(); else changeSetting(setSel, 1); }
+  else if (act == 5) closeSettings();
+}
+
+void settingsClick(float px, float py) {
+  for (int r = 0; r < 7; r++) {
+    if (inRect(px, py, 56, SET_Y[r] - 18, W - 112, 36)) { setSel = r; changeSetting(r, 1); return; }
+  }
+  if (inRect(px, py, W / 2 - 100, 572, 200, 44)) closeSettings();
+}
+
+String settingValue(int r) {
+  switch (r) {
+    case 0: return soundOn ? tr("on") : tr("off");
+    case 1: return VOL_PCT[volIdx] + "%";
+    case 2: return optShake ? tr("on") : tr("off");
+    case 3: return optFlash ? tr("on") : tr("off");
+    case 4: return optLowFx ? tr("fxlow") : tr("fxfull");
+    case 5: return optHitbox ? tr("hitalways") : tr("hitfocus");
+  }
+  return lang == 0 ? "ENGLISH" : "BAHASA INDONESIA";
+}
+
+boolean settingOn(int r) {
+  switch (r) {
+    case 0: return soundOn;
+    case 2: return optShake;
+    case 3: return optFlash;
+    case 4: return !optLowFx;
+    case 5: return optHitbox;
+  }
+  return true;
+}
+
+void drawSection(String s, float y) {
+  txt(s, 60, y, 12, C_BLUE, LEFT);
+  fill(C_NAVY); rect(60, y + 12, W - 120, 2);
+}
+
+void drawSettings() {
+  fill(0, 0, 0, 170); rect(0, 0, W, H);
+  card(36, 40, W - 72, 630, 240);
+  txt(tr("settings"), W / 2, 86, 32, C_YELLOW, CENTER);
+  drawSection(tr("sec_sound"), 140);
+  drawSection(tr("sec_gfx"), 268);
+  drawSection(tr("sec_lang"), 476);
+  String[] lab = { tr("set_sfx"), tr("set_vol"), tr("set_shake"), tr("set_flash"), tr("set_fx"), tr("set_hit"), tr("set_lang") };
+  for (int r = 0; r < 7; r++) {
+    float y = SET_Y[r];
+    boolean hot = (setSel == r) || (mouseMode && inRect(mx(), my(), 56, y - 18, W - 112, 36));
+    if (hot) { fill(40, 66, 120, 170); rect(56, y - 17, W - 112, 34, 6); }
+    txt(lab[r], 76, y, 15, hot ? C_WHITE : C_GRAY, LEFT);
+    txt((hot ? "< " : "  ") + settingValue(r) + (hot ? " >" : "  "), W - 150, y, 14, settingOn(r) ? C_YELLOW : C_DGRAY, CENTER);
+  }
+  button(W / 2 - 100, 572, 200, 44, tr("back"), 18, C_WHITE, setSel == 7 || (mouseMode && inRect(mx(), my(), W / 2 - 100, 572, 200, 44)));
+  if (!isTouch()) txt(tr("hint_set"), W / 2, 642, 11, C_GRAY, CENTER);
+}
+
+// =============================================================================
+//   SMALL UI HELPERS
+// =============================================================================
+boolean inRect(float px, float py, float x, float y, float w, float h) {
+  return px >= x && px <= x + w && py >= y && py <= y + h;
+}
+
+int idiv(int a, int b) { return floor(a / b); }
+
+// translucent rounded panel: lets the game show through instead of a solid bar
+void card(float x, float y, float w, float h, int a) {
+  fill(6, 12, 30, a);
+  strokeWeight(2);
+  stroke(70, 110, 190, min(255, a + 40));
+  rect(x, y, w, h, 8);
+  noStroke();
+}
+
+void button(float x, float y, float w, float h, String label, float sz, int col, boolean hot) {
+  fill(hot ? 40 : 14, hot ? 66 : 24, hot ? 120 : 52, hot ? 240 : 210);
+  strokeWeight(2);
+  stroke(hot ? 255 : 90, hot ? 205 : 130, hot ? 76 : 200, 255);
+  rect(x, y, w, h, 8);
+  noStroke();
+  txt(label, x + w / 2, y + h / 2, sz, col, CENTER);
+}
+
+void banner(float y, float h, int c, int a) {
+  fill((c & 0xFFFFFF) | (a << 24));
+  rect(0, round(y), W, round(h));
 }
 
 // =============================================================================
 //   HUD
 // =============================================================================
+boolean hudClick(float px, float py) {
+  if (state >= ST_INTRO && state <= ST_CLEAR && !paused && inRect(px, py, 6, 4, 42, 48)) { togglePause(); return true; }
+  return false;
+}
+
 void drawHUD() {
   Player p = player;
   if (p == null) return;
-  // top bar
-  fill(0, 0, 0, 120); rect(0, 0, W, 46);
-  txt("SCORE", 12, 12, 12, C_GRAY, LEFT);
-  txt(nf(score, 8), 12, 31, 20, C_WHITE, LEFT);
-  txt("STAGE " + stage, W / 2, 12, 12, C_YELLOW, CENTER);
-  txt("HI " + nf(max(hiScore, score), 8), W / 2, 31, 14, C_GRAY, CENTER);
-  spr(imgCoinIcon, W - 128, 14);
-  txt("x" + coins, W - 112, 14, 14, C_YELLOW, LEFT);
+  // ---- top cards
+  card(8, 6, 38, 44, 125);
+  fill(C_WHITE, 210); rect(19, 18, 5, 20); rect(30, 18, 5, 20);
+  card(52, 6, 156, 44, 125);
+  txt(tr("score"), 62, 18, 11, C_GRAY, LEFT);
+  txt(nf(score, 8), 62, 36, 20, C_WHITE, LEFT);
+  card(214, 6, 112, 44, 125);
+  txt(tr("stage") + " " + stage, W / 2, 18, 12, C_YELLOW, CENTER);
+  txt(tr("hi") + " " + nf(max(hiScore, score), 8), W / 2, 36, 11, C_GRAY, CENTER);
+  card(332, 6, 200, 44, 125);
+  spr(imgCoinIcon, 346, 20);
+  txt("x" + coins, 358, 20, 13, C_YELLOW, LEFT);
   if (combo > 1) {
     int m = mult();
-    txt("COMBO " + combo + "  x" + m, W - 10, 31, 14, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
-    fill(C_DGRAY); rect(W - 130, 40, 120, 4);
-    fill(C_ORANGE); rect(W - 130, 40, round(120 * comboT / 150.0), 4);
+    txt(tr("combo") + " " + combo + " x" + m, W - 16, 20, 13, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
+    fill(C_DGRAY); rect(W - 150, 38, 134, 5);
+    fill(C_ORANGE); rect(W - 150, 38, round(134 * comboT / 150.0), 5);
   }
 
-  // boss bar
+  // ---- boss bar
   if (boss != null && boss.entered && boss.dying == 0) {
     float k = constrain(boss.hp / boss.maxHp, 0, 1);
-    txt(BOSS_NAME[boss.type], W / 2, 60, 14, C_WHITE, CENTER);
-    fill(0, 0, 0, 170); rect(W / 2 - 176, 70, 352, 14);
-    fill(boss.shieldT > 0 ? C_BLUE : C_RED); rect(W / 2 - 172, 73, round(344 * k), 8);
-    fill(C_WHITE, 160); rect(W / 2 - 172 + round(344 * 0.33), 70, 2, 14); rect(W / 2 - 172 + round(344 * 0.66), 70, 2, 14);
+    card(W / 2 - 184, 56, 368, 40, 135);
+    txt(tr("boss" + boss.type), W / 2, 66, 12, C_WHITE, CENTER);
+    fill(0, 0, 0, 170); rect(W / 2 - 176, 76, 352, 14);
+    fill(boss.shieldT > 0 ? C_BLUE : C_RED); rect(W / 2 - 172, 79, round(344 * k), 8);
+    fill(C_WHITE, 160); rect(W / 2 - 172 + round(344 * 0.33), 76, 2, 14); rect(W / 2 - 172 + round(344 * 0.66), 76, 2, 14);
   }
 
-  // bottom bar
-  fill(0, 0, 0, 120); rect(0, H - 62, W, 62);
-  for (int i = 0; i < p.hpMax; i++) spr(i < p.hp ? imgHeart : imgHeartEmpty, 24 + i * 30, H - 20);
-  spr(imgLifeIcon, 20, H - 46);
-  txt("x" + max(0, p.lives), 38, H - 46, 14, C_WHITE, LEFT);
-  txt(SHIP_NAME[p.type], 76, H - 46, 12, C_GRAY, LEFT);
+  // ---- bottom cards
+  card(8, H - 58, 196, 50, 125);
+  spr(imgLifeIcon, 26, H - 45);
+  txt("x" + max(0, p.lives), 44, H - 45, 14, C_WHITE, LEFT);
+  txt(SHIP_NAME[p.type], 86, H - 45, 12, C_GRAY, LEFT);
+  for (int i = 0; i < p.hpMax; i++) spr(i < p.hp ? imgHeart : imgHeartEmpty, 28 + i * 30, H - 22);
 
-  // weapon level pips
-  txt("WEAPON", W / 2 - 40, H - 46, 12, C_GRAY, CENTER);
-  for (int i = 0; i < 5; i++) { fill(i < p.wl ? C_YELLOW : C_DGRAY); rect(W / 2 + 4 + i * 14, H - 52, 10, 12); }
-  // status icons with timers
-  int sx = 214;
-  sx = statusIcon(sx, P_SHIELD, p.shieldHits > 0 ? 1.0 : 0, p.shieldHits > 1 ? "x" + p.shieldHits : "");
-  sx = statusIcon(sx, P_SPIKY, p.spikyT / 660.0, "");
-  sx = statusIcon(sx, P_RAPID, p.rapidT / 900.0, "");
-  sx = statusIcon(sx, P_HELPER, p.helperT / 1800.0, "");
-  sx = statusIcon(sx, P_INVINC, p.invincT / 420.0, "");
+  card(212, H - 58, 116, 50, 125);
+  txt(tr("weapon"), W / 2, H - 45, 12, C_GRAY, CENTER);
+  for (int i = 0; i < 5; i++) { fill(i < p.wl ? C_YELLOW : C_DGRAY); rect(W / 2 - 33 + i * 14, H - 34, 10, 12); }
 
-  // skill gauge
+  card(344, H - 58, 188, 50, 125);
   int gi = round(constrain(p.energy, 0, 100) / 100.0 * 16);
   spr(imgGauge[gi], W - 44, H - 34);
   boolean ready = p.energy >= 100;
-  txt("X", W - 44, H - 34, 18, ready ? ((frameCount / 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_DGRAY, CENTER);
-  if (ready) txt("SKILL READY", W - 88, H - 34, 12, C_YELLOW, RIGHT);
-  else txt(SHIP_SKILL[p.type], W - 88, H - 34, 10, C_DGRAY, RIGHT);
+  txt("X", W - 44, H - 34, 18, ready ? (idiv(frameCount, 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_DGRAY, CENTER);
+  if (ready) txt(tr("skillready"), W - 88, H - 34, 12, C_YELLOW, RIGHT);
+  else txt(tr("skill" + p.type), W - 88, H - 34, 10, C_GRAY, RIGHT);
+
+  // ---- power-up timers float in their own small card above the hull card
+  int n = (p.shieldHits > 0 ? 1 : 0) + (p.spikyT > 0 ? 1 : 0) + (p.rapidT > 0 ? 1 : 0) + (p.helperT > 0 ? 1 : 0) + (p.invincT > 0 ? 1 : 0);
+  if (n > 0) {
+    card(8, H - 108, n * 38 + 10, 46, 125);
+    int sx = 28;
+    sx = statusIcon(sx, P_SHIELD, p.shieldHits > 0 ? 1.0 : 0, p.shieldHits > 1 ? "x" + p.shieldHits : "");
+    sx = statusIcon(sx, P_SPIKY, p.spikyT / 660.0, "");
+    sx = statusIcon(sx, P_RAPID, p.rapidT / 900.0, "");
+    sx = statusIcon(sx, P_HELPER, p.helperT / 1800.0, "");
+    sx = statusIcon(sx, P_INVINC, p.invincT / 420.0, "");
+  }
 }
 
 int statusIcon(int sx, int type, float frac, String label) {
   if (frac <= 0) return sx;
-  spr(pkImg[type][0], sx, H - 22);
-  if (label.length() > 0) txt(label, sx + 10, H - 36, 11, C_WHITE, LEFT);
-  fill(C_DGRAY); rect(sx - 14, H - 6, 28, 4);
-  fill(C_GREEN); rect(sx - 14, H - 6, round(28 * min(1, frac)), 4);
+  spr(pkImg[type][0], sx, H - 90);
+  if (slen(label) > 0) txt(label, sx + 10, H - 102, 11, C_WHITE, LEFT);
+  fill(C_DGRAY); rect(sx - 14, H - 70, 28, 4);
+  fill(C_GREEN); rect(sx - 14, H - 70, round(28 * min(1, frac)), 4);
   return sx + 38;
 }
 
 // =============================================================================
 //   OVERLAYS
 // =============================================================================
-void banner(float y, float h, int c, int a) {
-  fill((c & 0xFFFFFF) | (a << 24));
-  rect(0, round(y), W, round(h));
-}
-
 void drawOverlays() {
   switch (state) {
     case ST_INTRO: {
       float k = stateT / 150.0;
-      int a = (int)(255 * constrain(min(k * 6, (1 - k) * 6), 0, 1));
+      int a = floor(255 * constrain(min(k * 6, (1 - k) * 6), 0, 1));
       float slide = (1 - constrain(k * 6, 0, 1)) * 120;
-      banner(250, 110, C_BLACK, a / 2);
-      fill(255, 255, 255, a);
-      txt("STAGE " + stage, W / 2 - slide, 290, 44, C_YELLOW, CENTER);
-      txt(STAGE_NAME[theme], W / 2 + slide, 330, 20, C_WHITE, CENTER);
-      if (loopNo > 0) txt("LOOP " + (loopNo + 1), W / 2, 262, 12, C_ORANGE, CENTER);
+      card(40, 246, W - 80, 118, a / 2);
+      txt(tr("stage") + " " + stage, W / 2 - slide, 290, 44, C_YELLOW, CENTER);
+      txt(tr("stn" + theme), W / 2 + slide, 332, 20, C_WHITE, CENTER);
+      if (loopNo > 0) txt(tr("loop") + " " + (loopNo + 1), W / 2, 262, 12, C_ORANGE, CENTER);
       break;
     }
     case ST_WARN: {
-      boolean on = (stateT / 10) % 2 == 0;
+      boolean on = idiv(stateT, 10) % 2 == 0;
       int a = on ? 150 : 40;
       banner(150, 36, C_RED, a); banner(H - 230, 36, C_RED, a);
-      banner(290, 120, C_BLACK, 130);
-      if (on) txt("WARNING", W / 2, 330, 56, C_RED, CENTER);
-      txt(BOSS_NAME[theme], W / 2, 384, 20, C_WHITE, CENTER);
+      card(40, 286, W - 80, 128, 170);
+      if (on) txt(tr("warning"), W / 2, 330, 52, C_RED, CENTER);
+      txt(tr("boss" + theme), W / 2, 386, 20, C_WHITE, CENTER);
       break;
     }
     case ST_CLEAR: {
-      banner(210, 280, C_BLACK, 150);
-      txt("STAGE CLEAR", W / 2, 250, 40, C_YELLOW, CENTER);
-      if (stateT > 40)  clearLine(300, "BOSS BONUS", bossBonus);
-      if (stateT > 70)  clearLine(332, "HULL BONUS", hpBonus);
-      if (stateT > 100) clearLine(364, "NO DAMAGE BONUS", clearBonus);
-      if (stateT > 140) clearLine(410, "SCORE", score);
-      if (stateT > 150 && (stateT / 20) % 2 == 0) txt("PRESS ENTER", W / 2, 462, 14, C_GRAY, CENTER);
+      card(50, 170, W - 100, 262, 150);
+      txt(tr("stageclear"), W / 2, 206, 34, C_YELLOW, CENTER);
+      if (stateT > 40)  clearLine(256, tr("bossbonus"), bossBonus);
+      if (stateT > 70)  clearLine(286, tr("hullbonus"), hpBonus);
+      if (stateT > 100) clearLine(316, tr("nodmg"), clearBonus);
+      if (stateT > 140) clearLine(352, tr("score"), score);
+      if (stateT > 150) button(W / 2 - 150, 380, 300, 40, tr("collect"), 17, C_WHITE, idiv(stateT, 20) % 2 == 0);
       break;
     }
     case ST_OVER: {
       float k = constrain(stateT / 40.0, 0, 1);
-      banner(190, 330, C_BLACK, (int)(170 * k));
+      fill(0, 0, 0, floor(165 * k)); rect(0, 0, W, H);          // dim the whole scene
+      card(50, 170, W - 100, 372, floor(225 * k));
       if (stateT > 15) {
-        txt("GAME OVER", W / 2, 240, 52, C_RED, CENTER);
-        txt("SCORE  " + nf(score, 8), W / 2, 300, 22, C_WHITE, CENTER);
-        txt("BEST   " + nf(hiScore, 8), W / 2, 332, 18, C_YELLOW, CENTER);
-        if (newHi && (stateT / 10) % 2 == 0) txt("NEW HIGH SCORE!", W / 2, 368, 20, C_ORANGE, CENTER);
-        txt("COINS " + coins + "   MAX COMBO " + maxCombo + "   GRAZE " + grazeCount, W / 2, 412, 13, C_GRAY, CENTER);
-        txt("REACHED STAGE " + stage + "  -  " + SHIP_NAME[shipSel] + " / " + DIFF_NAME[diffSel], W / 2, 438, 13, C_GRAY, CENTER);
-        if (stateT > 70 && (stateT / 20) % 2 == 0) txt("PRESS ENTER", W / 2, 484, 16, C_WHITE, CENTER);
+        txt(tr("gameover"), W / 2, 222, 46, C_RED, CENTER);
+        txt(tr("score"), W / 2, 282, 13, C_GRAY, CENTER);
+        txt(nf(score, 8), W / 2, 310, 30, C_WHITE, CENTER);
+        txt(tr("best") + "  " + nf(hiScore, 8), W / 2, 348, 16, C_YELLOW, CENTER);
+        if (newHi && idiv(stateT, 10) % 2 == 0) txt(tr("newhi"), W / 2, 382, 20, C_ORANGE, CENTER);
+        txt(tr("coins") + " " + coins + "   " + tr("maxcombo") + " " + maxCombo + "   " + tr("graze") + " " + grazeCount, W / 2, 424, 12, C_GRAY, CENTER);
+        txt(tr("reached") + " " + stage + "  -  " + SHIP_NAME[shipSel] + " / " + tr("diff" + diffSel), W / 2, 448, 12, C_GRAY, CENTER);
+        if (stateT > 70) button(W / 2 - 130, 478, 260, 44, contLabel(), 16, C_WHITE, idiv(stateT, 20) % 2 == 0);
       }
       break;
     }
     case ST_WIN: {
-      banner(150, 400, C_BLACK, 170);
-      txt("YOU SAVED", W / 2, 205, 40, C_YELLOW, CENTER);
-      txt("THE GALAXY!", W / 2, 250, 40, C_YELLOW, CENTER);
-      txt("FINAL SCORE  " + nf(score, 8), W / 2, 318, 22, C_WHITE, CENTER);
-      txt("COINS " + coins + "   MAX COMBO " + maxCombo + "   GRAZE " + grazeCount, W / 2, 360, 13, C_GRAY, CENTER);
-      txt("THE INVASION RETURNS STRONGER...", W / 2, 410, 14, C_ORANGE, CENTER);
-      if (stateT > 100 && (stateT / 20) % 2 == 0) txt("PRESS ENTER FOR LOOP " + (loopNo + 2), W / 2, 470, 16, C_WHITE, CENTER);
+      fill(0, 0, 0, 110); rect(0, 0, W, H);
+      card(50, 130, W - 100, 420, 215);
+      txt(tr("win1"), W / 2, 188, 36, C_YELLOW, CENTER);
+      txt(tr("win2"), W / 2, 234, 36, C_YELLOW, CENTER);
+      txt(tr("finalscore"), W / 2, 298, 13, C_GRAY, CENTER);
+      txt(nf(score, 8), W / 2, 326, 30, C_WHITE, CENTER);
+      txt(tr("coins") + " " + coins + "   " + tr("maxcombo") + " " + maxCombo + "   " + tr("graze") + " " + grazeCount, W / 2, 372, 12, C_GRAY, CENTER);
+      txt(tr("invasion"), W / 2, 414, 14, C_ORANGE, CENTER);
+      if (stateT > 100) button(W / 2 - 160, 460, 320, 44, tr(isTouch() ? "loop_t" : "loop_k") + " " + (loopNo + 2), 15, C_WHITE, idiv(stateT, 20) % 2 == 0);
       break;
     }
   }
 }
 
 void clearLine(float y, String label, int v) {
-  txt(label, 90, y, 16, C_GRAY, LEFT);
-  txt(nf(v, 0), W - 90, y, 16, C_WHITE, RIGHT);
+  txt(label, 84, y, 15, C_GRAY, LEFT);
+  txt(nf(v, 0), W - 84, y, 15, C_WHITE, RIGHT);
 }
 
+// ---- pause menu
 void drawPauseOverlay() {
-  fill(0, 0, 0, 160); rect(0, 0, W, H);
-  txt("PAUSED", W / 2, 250, 52, C_YELLOW, CENTER);
-  txt("P / ESC / click  resume", W / 2, 330, 16, C_WHITE, CENTER);
-  txt("Q  quit to title", W / 2, 358, 16, C_WHITE, CENTER);
-  txt("M  sound " + (soundOn ? "ON" : "OFF"), W / 2, 386, 16, C_WHITE, CENTER);
-  txt("MOVE arrows/WASD   FIRE space/Z/J", W / 2, 450, 12, C_GRAY, CENTER);
-  txt("FOCUS shift/C   SKILL X/K", W / 2, 472, 12, C_GRAY, CENTER);
-  txt("MOUSE  move  |  LEFT fire  |  RIGHT skill", W / 2, 494, 12, C_GRAY, CENTER);
+  fill(0, 0, 0, 150); rect(0, 0, W, H);
+  card(70, 170, W - 140, 400, 225);
+  txt(tr("paused"), W / 2, 214, 44, C_YELLOW, CENTER);
+  button(110, 262, 320, 44, tr("resume"), 17, C_WHITE, mouseMode && inRect(mx(), my(), 110, 262, 320, 44));
+  button(110, 318, 320, 44, tr("opts"), 17, C_WHITE, mouseMode && inRect(mx(), my(), 110, 318, 320, 44));
+  button(110, 374, 320, 44, tr("quit"), 17, C_WHITE, mouseMode && inRect(mx(), my(), 110, 374, 320, 44));
+  txt(tr("ctl1"), W / 2, 466, 11, C_GRAY, CENTER);
+  txt(tr("ctl2"), W / 2, 488, 11, C_GRAY, CENTER);
+  txt(tr("ctl3"), W / 2, 510, 11, C_GRAY, CENTER);
+}
+
+void pauseClick(float px, float py) {
+  if (inRect(px, py, 110, 262, 320, 44)) togglePause();
+  else if (inRect(px, py, 110, 318, 320, 44)) openSettings();
+  else if (inRect(px, py, 110, 374, 320, 44)) { paused = false; toTitle(); }
+  else if (!inRect(px, py, 70, 170, W - 140, 400)) togglePause();
+}
+
+// =============================================================================
+//   TITLE
+// =============================================================================
+void titleClick(float px, float py) {
+  if (inRect(px, py, 30, 604, 300, 48)) startGame();
+  else if (inRect(px, py, 342, 604, 168, 48)) openSettings();
+  else if (py > 250 && py < 350 && px < W / 2 - 70) { shipSel = (shipSel + 4) % 5; sfx(SF_MENU); }
+  else if (py > 250 && py < 350 && px > W / 2 + 70) { shipSel = (shipSel + 1) % 5; sfx(SF_MENU); }
+  else if (inRect(px, py, 30, 552, W - 60, 40)) { diffSel = (diffSel + 1) % 3; sfx(SF_MENU); }
+}
+
+void drawTitle() {
+  fill(0, 0, 0, 105); rect(0, 0, W, H);                       // dim the scrolling space
+  int[] cols = { C_YELLOW, C_ORANGE, C_PINK, C_BLUE, C_WHITE };
+  waveText("HYPERION", W / 2, 100, 62, cols);
+  waveText("STRIKE", W / 2, 162, 54, cols);
+
+  // ---- ship card
+  card(30, 232, W - 60, 310, 140);
+  float by = 300 + sin(frameCount * 0.06) * 6;
+  for (int d = -2; d <= 2; d++) {
+    int idx = (shipSel + d + 50) % 5;
+    if (d == 0) {
+      spr(imgShipBig[idx], W / 2, by);
+      float fl = 8 + random(12);
+      fill(C_ORANGE); rect(W / 2 - 20, round(by) + 44, 10, round(fl)); rect(W / 2 + 10, round(by) + 44, 10, round(fl));
+      fill(C_YELLOW); rect(W / 2 - 18, round(by) + 44, 6, round(fl * 0.6)); rect(W / 2 + 12, round(by) + 44, 6, round(fl * 0.6));
+    } else {
+      spr(imgShip[idx], W / 2 + d * 110, 300 + (abs(d) - 1) * 10);
+      fill(C_NAVY, 130); rect(W / 2 + d * 110 - 24, 300 + (abs(d) - 1) * 10 - 24, 48, 48);
+    }
+  }
+  if (idiv(frameCount, 20) % 2 == 0) {
+    txt("<", W / 2 - 90, 300, 34, C_YELLOW, CENTER);
+    txt(">", W / 2 + 90, 300, 34, C_YELLOW, CENTER);
+  }
+  txt(SHIP_NAME[shipSel], W / 2, 372, 28, C_WHITE, CENTER);
+  txt(tr("gun" + shipSel), W / 2, 402, 13, C_GRAY, CENTER);
+  txt(tr("skill" + shipSel), W / 2, 426, 13, C_PINK, CENTER);
+  txt(tr("skilltxt" + shipSel), W / 2, 446, 12, C_GRAY, CENTER);
+  String[] lab = { tr("speed"), tr("hull"), tr("power") };
+  for (int i = 0; i < 3; i++) {
+    txt(lab[i], 150, 480 + i * 20, 12, C_GRAY, LEFT);
+    for (int j = 0; j < 5; j++) { fill(j < SHIP_RATE[shipSel][i] ? C_GREEN : C_DGRAY); rect(250 + j * 24, 474 + i * 20, 20, 12); }
+  }
+
+  // ---- difficulty card
+  boolean hotD = mouseMode && inRect(mx(), my(), 30, 552, W - 60, 40);
+  card(30, 552, W - 60, 40, hotD ? 190 : 140);
+  txt(tr("difficulty"), 56, 572, 14, C_GRAY, LEFT);
+  txt("< " + tr("diff" + diffSel) + " >", W - 130, 572, 16, diffSel == 2 ? C_RED : (diffSel == 0 ? C_GREEN : C_YELLOW), CENTER);
+
+  // ---- buttons
+  button(30, 604, 300, 48, tr("start"), 22, C_WHITE, idiv(frameCount, 25) % 2 == 0 || (mouseMode && inRect(mx(), my(), 30, 604, 300, 48)));
+  button(342, 604, 168, 48, tr("settings"), 15, C_WHITE, mouseMode && inRect(mx(), my(), 342, 604, 168, 48));
+
+  txt(tr("highscore") + "  " + nf(hiScore, 8), W / 2, 680, 15, C_YELLOW, CENTER);
+  if (!isTouch()) txt(tr("hint_title"), W / 2, 704, 11, C_GRAY, CENTER);
 }
 
 // =============================================================================
@@ -2716,44 +3051,3 @@ void waveText(String s, float cx, float y, float sz, int[] cols) {
   }
 }
 
-void drawTitle() {
-  int[] cols = { C_YELLOW, C_ORANGE, C_PINK, C_BLUE, C_WHITE };
-  waveText("HYPERION", W / 2, 100, 62, cols);
-  waveText("STRIKE", W / 2, 162, 54, cols);
-  txt("A RETRO ARCADE SHOOT 'EM UP", W / 2, 210, 13, C_GRAY, CENTER);
-
-  // ship carousel
-  float by = 300 + sin(frameCount * 0.06) * 6;
-  for (int d = -2; d <= 2; d++) {
-    int idx = (shipSel + d + 50) % 5;
-    if (d == 0) {
-      spr(imgShipBig[idx], W / 2, by);
-      float fl = 8 + random(12);
-      fill(C_ORANGE); rect(W / 2 - 20, round(by) + 44, 10, round(fl)); rect(W / 2 + 10, round(by) + 44, 10, round(fl));
-      fill(C_YELLOW); rect(W / 2 - 18, round(by) + 44, 6, round(fl * 0.6)); rect(W / 2 + 12, round(by) + 44, 6, round(fl * 0.6));
-    } else {
-      spr(imgShip[idx], W / 2 + d * 110, 300 + (abs(d) - 1) * 10);
-      fill(C_NAVY, 130); rect(W / 2 + d * 110 - 24, 300 + (abs(d) - 1) * 10 - 24, 48, 48);
-    }
-  }
-  if ((frameCount / 20) % 2 == 0) {
-    txt("<", W / 2 - 90, 300, 34, C_YELLOW, CENTER);
-    txt(">", W / 2 + 90, 300, 34, C_YELLOW, CENTER);
-  }
-  txt(SHIP_NAME[shipSel], W / 2, 372, 28, C_WHITE, CENTER);
-  txt("GUN    " + SHIP_GUN[shipSel], W / 2, 402, 13, C_GRAY, CENTER);
-  txt("SKILL  " + SHIP_SKILL[shipSel], W / 2, 424, 13, C_PINK, CENTER);
-  txt(SHIP_SKILL_TXT[shipSel], W / 2, 444, 11, C_GRAY, CENTER);
-  String[] lab = { "SPEED", "HULL", "POWER" };
-  for (int i = 0; i < 3; i++) {
-    txt(lab[i], 150, 478 + i * 20, 12, C_GRAY, LEFT);
-    for (int j = 0; j < 5; j++) { fill(j < SHIP_RATE[shipSel][i] ? C_GREEN : C_DGRAY); rect(230 + j * 24, 472 + i * 20, 20, 12); }
-  }
-  txt("DIFFICULTY", 150, 546, 14, C_GRAY, LEFT);
-  txt("< " + DIFF_NAME[diffSel] + " >", 390, 546, 16, diffSel == 2 ? C_RED : (diffSel == 0 ? C_GREEN : C_YELLOW), CENTER);
-  if ((frameCount / 25) % 2 == 0) txt("PRESS ENTER", W / 2, 600, 22, C_WHITE, CENTER);
-  txt("HIGH SCORE  " + nf(hiScore, 8), W / 2, 640, 16, C_YELLOW, CENTER);
-  txt("LEFT/RIGHT ship   UP/DOWN difficulty   (or click them)", W / 2, 668, 11, C_GRAY, CENTER);
-  txt("MOVE wasd/arrows  FIRE space  FOCUS shift  SKILL x  PAUSE p  MUTE m", W / 2, 688, 10, C_DGRAY, CENTER);
-  txt("MOUSE: move steers, LEFT fire, RIGHT skill, MIDDLE pause", W / 2, 704, 10, C_DGRAY, CENTER);
-}

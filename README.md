@@ -28,6 +28,8 @@ Dodge bullet patterns, graze close calls for energy, chain kills into a combo mu
 - **3 difficulties** and **endless loops** after you save the galaxy.
 - **Auto-pause** when the window or tab loses focus.
 - **Persistent high score**, saved in your browser (web) or next to the sketch (Processing).
+- **Settings menu** (`O` or the SETTINGS button): sound and volume, screen shake, flash effects, particles, hitbox display, and **English / Bahasa Indonesia**. Saved between sessions.
+- **Boss rewards stay on screen** after a boss falls: fly through them yourself, or press `Enter` / click to collect everything and continue.
 
 ## Play
 
@@ -35,7 +37,7 @@ Dodge bullet patterns, graze close calls for energy, chain kills into a combo mu
 
 **▶ <https://wyattmatt.github.io/hyperion-strike/>**
 
-Works on desktop and on phones and tablets. Click or press any key on the title screen to start. Browsers keep the game silent until your first key press or tap, so the sound starts then.
+Works on desktop and on phones and tablets. Tap or click START on the title screen (or press `Enter`). Browsers keep the game silent until your first key press or tap, so the sound starts then.
 
 ### Run the web version locally
 
@@ -71,12 +73,14 @@ The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from t
 | Focus (slow + show hitbox) | `Shift` / `C` (hold) | — | — |
 | Skill (when the ring is full) | `X` / `K` | Right click | Tap the skill ring (bottom-right) |
 | Pause | `P` / `Esc` | Middle click | Tap the pause icon (top-left) |
-| Resume | `P` / `Esc` | Any click | Tap anywhere |
+| Resume | `P` / `Esc` | Click RESUME | Tap RESUME |
+| Settings (title or pause) | `O` | Click SETTINGS | Tap SETTINGS |
+| Collect drops and continue (after a boss) | `Enter` | Left click | Tap anywhere |
 | Quit to title (while paused) | `Q` | — | — |
-| Mute sound | `M` | — | — |
+| Mute sound | `M` | — | — (use Settings) |
 | Fullscreen *(web only)* | `F` | — | — |
 
-**Title screen:** `←` / `→` (or `1`–`5`) pick a ship, `↑` / `↓` pick the difficulty, `Enter` starts. You can also click or tap the ships, the difficulty row, or anywhere else to start.
+**Title screen:** `←` / `→` (or `1`–`5`) pick a ship, `↑` / `↓` pick the difficulty, `Enter` starts. You can also click or tap the ships, the difficulty row and the START / SETTINGS buttons.
 
 Keyboard and mouse can be mixed. Moving the mouse switches to mouse steering, and pressing a movement key switches back.
 
@@ -95,13 +99,16 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 
 | Where | What |
 |---|---|
-| Top left | Score |
+| Top left | Pause button, then a score card |
 | Top centre | Stage number and high score |
 | Top right | Coins collected and combo multiplier with its timer bar |
-| Under the top bar | Boss name and health bar (phase markers at 66% and 33%) |
+| Under the top cards | Boss name and health bar (phase markers at 66% and 33%) |
 | Bottom left | Hull hearts, remaining lives, ship name |
-| Bottom centre | Weapon level pips and active power-up icons with timers |
+| Bottom centre | Weapon level pips |
+| Above the hull card | Active power-up icons with timers |
 | Bottom right | Skill energy ring |
+
+The HUD uses small translucent cards instead of solid bars, so the playfield stays visible behind it.
 
 ## Ships
 
@@ -166,6 +173,7 @@ Blinking enemies always drop one. Ordinary kills sometimes drop coins.
 - Grazing a bullet is worth 10 points, and collecting coins helps keep your combo alive.
 - Boss defeat gives a bonus of `5,000 + 2,500 × stage`, plus **1,000 per remaining heart** and a **10,000 no-damage bonus** if you took no hits in the stage.
 - You earn an **extra life** at 30,000 points, at 100,000, and then every 100,000.
+- Settings are stored the same way (`settings.txt` next to the sketch for Processing).
 - The high score is stored in your browser's local storage (web version) or in `highscore.txt` next to the sketch (Processing version). Clear your site data or delete the file to reset it.
 
 ## Difficulty and loops
