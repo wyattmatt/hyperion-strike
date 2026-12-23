@@ -466,7 +466,8 @@ function update() {
       break;
     case ST_CLEAR:
       updateWorld();
-      if (stateT > 600) nextStage();
+      if (stateT > 900 && !collecting) { collecting = true; collectT = 0; }
+      clearTick();
       break;
     case ST_OVER:
       updateWorld();
@@ -556,7 +557,7 @@ function startStage(s) {
   theme = (s - 1) % 5;
   pbs.length = 0; ebs.length = 0; enemies.length = 0; asteroids.length = 0;
   pickups.length = 0; hazards.length = 0;
-  boss = null;
+  boss = null; collecting = false;
   buildStage();
   buildBg(theme);
   stageTime = 0; spawnIdx = 0; asteroidT = 140; stormT = 0;
@@ -585,6 +586,7 @@ function toTitle() {
   state = ST_TITLE; stateT = 0;
   pbs.length = 0; ebs.length = 0; enemies.length = 0; asteroids.length = 0;
   pickups.length = 0; hazards.length = 0; boss = null;
+  collecting = false; inSelect = false;
   buildBg(0);
   player = new Player(shipSel);
   sfx(SF_MENU);
@@ -2180,6 +2182,13 @@ class Pickup {
   
   update() {
     this.age++;
+    if (collecting && state == ST_CLEAR && player != null && player.alive) {      // fly into the ship
+      let d = sqrt(dist2(this.x, this.y, player.x, player.y)) + 0.001;
+      let sp = 7 + collectT * 1.1;
+      if (d < sp + 10) { this.collect(); return; }
+      this.x += (player.x - this.x) / d * sp; this.y += (player.y - this.y) / d * sp;
+      return;
+    }
     this.vy = min(this.vy + 0.07, this.isItem() ? 1.5 : 1.8);
     this.vx *= 0.985;
     this.x += this.vx; this.y += this.vy;
@@ -2194,7 +2203,7 @@ class Pickup {
         this.y += (player.y - this.y) / d * pull;
       }
     }
-    if (state == ST_CLEAR) { if (this.y > H - 120) { this.y = H - 120; this.vy = 0; } }   // boss down: drops wait to be collected
+    if (state == ST_CLEAR) { if (this.y < 450) this.y += 3; if (this.y > H - 120) { this.y = H - 120; this.vy = 0; } }   // boss down: drops wait to be collected
     else if (this.y > H + 40) this.dead = true;
   }
 
@@ -2958,20 +2967,22 @@ function render() {
   if (state == ST_TITLE) { if (!inSettings) drawTitle(); }
   else {
     drawHUD(); drawOverlays();
-    if (state == ST_CLEAR) {                       // keep the drops and your ship visible above the result card
-      for (let i = 0; i < pickups.length; i++) pickups[i].display();
-      if (player != null) player.display();
-    }
   }
   if (inSettings && state == ST_TITLE) drawSettings();
 }
+
+function pushM() { push(); }
+function popM() { pop(); }
+function livePickups() { let n = 0; for (let i = 0; i < pickups.length; i++) if (!pickups[i].dead) n++; return n; }
 
 // =============================================================================
 //   LANGUAGE  (EN / ID)      each entry is  key|English|Indonesia
 // =============================================================================
 const LANG_TABLE = [
   "stage|STAGE|TAHAP", "hi|HI|REKOR", "combo|COMBO|KOMBO", "skillready|SKILL READY|SKILL SIAP", "skillbtn|SKILL|SKILL",
-  "start|START|MULAI", "settings|SETTINGS|PENGATURAN", "highscore|HI-SCORE|REKOR",
+  "start|START|MULAI", "settings|OPTIONS|OPSI", "highscore|HI-SCORE|REKOR", "selship|SELECT SHIP|PILIH KAPAL",
+  "lives|LIVES|NYAWA", "gunlv|GUN|SENJATA",
+  "hint_pause|WASD move - Space fire - X skill - Shift slow + hitbox|WASD gerak - Spasi tembak - X skill - Shift pelan + hitbox",
   "speed|SPEED|KECEPATAN", "hull|HULL|BADAN", "power|POWER|DAYA", "difficulty|DIFFICULTY|KESULITAN",
   "diff0|EASY|MUDAH", "diff1|NORMAL|NORMAL", "diff2|HARD|SULIT",
   "gun0|Twin rapid blasters|Dua senapan tembak cepat", "gun1|Wide fan cannon|Meriam sebar lebar",
@@ -2987,7 +2998,7 @@ const LANG_TABLE = [
   "nodmg|NO DAMAGE BONUS|BONUS TANPA LUKA", "collect|COLLECT & CONTINUE|AMBIL & LANJUT",
   "warning|WARNING|PERINGATAN", "loop|LOOP|PUTARAN", "gameover|GAME OVER|GAME OVER", "score|SCORE|SKOR",
   "best|BEST|TERBAIK", "newhi|NEW HIGH SCORE!|REKOR BARU!", "coins|COINS|KOIN", "maxcombo|MAX COMBO|KOMBO MAKS",
-  "graze|GRAZE|SENGGOL", "reached|REACHED STAGE|SAMPAI TAHAP",
+  "graze|NEAR MISSES|NYARIS KENA", "reached|REACHED STAGE|SAMPAI TAHAP",
   "cont_k|PRESS ENTER|TEKAN ENTER", "cont_t|TAP TO CONTINUE|KETUK UNTUK LANJUT",
   "win1|YOU SAVED|KAMU SELAMATKAN", "win2|THE GALAXY!|GALAKSI!", "finalscore|FINAL SCORE|SKOR AKHIR",
   "invasion|THE INVASION RETURNS STRONGER...|INVASI KEMBALI LEBIH KUAT...",
@@ -2997,7 +3008,7 @@ const LANG_TABLE = [
   "set_fx|Particles|Partikel", "set_hit|Hitbox|Hitbox", "set_skill|Skill button|Tombol skill", "set_lang|Language|Bahasa",
   "left|LEFT|KIRI", "right|RIGHT|KANAN", "back|BACK|KEMBALI",
   "on|ON|NYALA", "off|OFF|MATI", "fxfull|FULL|PENUH", "fxlow|LOW|RENDAH",
-  "hitfocus|FOCUS ONLY|HANYA FOKUS", "hitalways|ALWAYS|SELALU",
+  "hitfocus|SHIFT ONLY|HANYA SHIFT", "hitalways|ALWAYS|SELALU",
   "fx_weapon|WEAPON LV|SENJATA LV", "fx_max|MAX! +2000|MAKS! +2000", "fx_hull|HULL +1|BADAN +1",
   "fx_shield|SHIELD|PERISAI", "fx_spiky|SPIKY ARMOR|ZIRAH DURI", "fx_wing|WINGMEN|PENGAWAL",
   "fx_energy|ENERGY +50|ENERGI +50", "fx_rapid|RAPID FIRE|TEMBAK CEPAT", "fx_invinc|INVINCIBLE|KEBAL",
@@ -3034,7 +3045,13 @@ let skillSide = 0;            // touch skill button: 0 = left, 1 = right
 let inSettings = false;
 let sliderDrag = false;
 let setSel = 0;
-let menuSel = 0;              // title menu: 0 START, 1 DIFFICULTY, 2 SETTINGS
+let menuSel = 0;              // title menu: 0 START, 1 OPTIONS
+let inSelect = false;     // ship + difficulty screen (after START)
+let selRow = 0;               // 0 ship, 1 difficulty, 2 start, 3 back
+let cfPos = 0.0;            // coverflow position (eased)
+let collecting = false;   // stage clear: drops are flying to the ship
+let collectT = 0;
+const CLEAR_REVEAL = 150;
 let pauseSel = 0;             // pause menu: 0 RESUME, 1 SETTINGS, 2 QUIT
 let lastHX = -1;
 let lastHY = -1;
@@ -3211,25 +3228,33 @@ function drawHUD() {
   let p = player;
   if (p == null) return;
 
-  // ---- top left: ship, hearts, skill energy, weapon level
-  txt(SHIP_NAME[p.type] + "  x" + max(0, p.lives), 14, 16, 12, C_GRAY, LEFT);
+  // ---- top left: ship + extra lives, hull hearts, skill energy, gun level
+  txt(SHIP_NAME[p.type] + "   " + tr("lives") + " " + max(0, p.lives), 14, 16, 12, C_GRAY, LEFT);
   for (let i = 0; i < p.hpMax; i++) spr(i < p.hp ? imgHeart : imgHeartEmpty, 24 + i * 26, 38);
   let ready = p.energy >= 100;
-  fillC(0, 0, 0, 120); rect(14, 56, 124, 9);
-  fillC(ready ? (idiv(frameCount, 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_BLUE); rect(16, 58, round(120 * constrain(p.energy, 0, 100) / 100.0), 5);
-  if (ready) txt(tr("skillready"), 146, 61, 11, C_YELLOW, LEFT);
-  for (let i = 0; i < 5; i++) { fillC(i < p.wl ? C_YELLOW : C_DGRAY); rect(14 + i * 14, 74, 10, 5); }
+  let blink = idiv(frameCount, 6) % 2 == 0;
+  let barX = isTouch() ? 14 : 40;
+  let barW = isTouch() ? 120 : 94;
+  if (!isTouch()) {                                              // the key that fires the skill
+    fillC(0, 0, 0, 120); rect(14, 52, 20, 17);
+    txt("X", 24, 61, 12, ready ? (blink ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
+  }
+  fillC(0, 0, 0, 120); rect(barX, 56, barW + 4, 9);
+  fillC(ready ? (blink ? C_YELLOW : C_WHITE) : C_BLUE); rect(barX + 2, 58, round(barW * constrain(p.energy, 0, 100) / 100.0), 5);
+  txt(tr("gunlv"), 14, 84, 11, C_GRAY, LEFT);
+  for (let i = 0; i < 5; i++) { fillC(i < p.wl ? C_YELLOW : C_DGRAY); rect(72 + i * 14, 81, 10, 5); }
 
   // ---- top right: stage, score, coins and combo
   txt(tr("stage") + " " + stage, W - 14, 16, 12, C_YELLOW, RIGHT);
   txt(nf(score, 8), W - 14, 40, 26, C_WHITE, RIGHT);
   txt(tr("hi") + " " + nf(max(hiScore, score), 8), W - 14, 62, 11, C_GRAY, RIGHT);
+  txt(tr("coins") + " " + coins, W - 14, 80, 12, C_YELLOW, RIGHT);
   if (combo > 1) {
     let m = mult();
-    txt("x" + coins + "   " + tr("combo") + " " + combo + " x" + m, W - 14, 80, 12, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
-    fillC(0, 0, 0, 120); rect(W - 144, 90, 130, 5);
-    fillC(C_ORANGE); rect(W - 143, 91, round(128 * comboT / 150.0), 3);
-  } else txt("x" + coins, W - 14, 80, 12, C_YELLOW, RIGHT);
+    txt(tr("combo") + " " + combo + "  x" + m, W - 14, 98, 12, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
+    fillC(0, 0, 0, 120); rect(W - 144, 106, 130, 5);
+    fillC(C_ORANGE); rect(W - 143, 107, round(128 * comboT / 150.0), 3);
+  }
 
   // ---- boss bar
   if (boss != null && boss.entered && boss.dying == 0) {
@@ -3298,13 +3323,13 @@ function drawOverlays() {
       break;
     }
     case ST_CLEAR: {
-      band(170, 260, 160, 0, 0, 0);
+      band(170, 260, 205, 0, 0, 0);
       txt(tr("stageclear"), W / 2, 206, 34, C_YELLOW, CENTER);
       if (stateT > 40)  clearLine(262, tr("bossbonus"), bossBonus);
       if (stateT > 70)  clearLine(290, tr("hullbonus"), hpBonus);
       if (stateT > 100) clearLine(318, tr("nodmg"), clearBonus);
-      if (stateT > 140) clearLine(354, tr("score"), score);
-      if (stateT > 150) txt(tr("collect"), W / 2, 404, 18, idiv(stateT, 20) % 2 == 0 ? C_YELLOW : C_WHITE, CENTER);
+      if (stateT > 130) clearLine(354, tr("score"), score);
+      if (stateT > CLEAR_REVEAL && !collecting) txt(tr("collect"), W / 2, 404, 18, idiv(stateT, 20) % 2 == 0 ? C_YELLOW : C_WHITE, CENTER);
       break;
     }
     case ST_OVER: {
@@ -3340,6 +3365,20 @@ function drawOverlays() {
   }
 }
 
+// click / F / Space / Enter on the result panel: first press shows every line, the next one collects
+function clearConfirm() {
+  if (stateT < 25 || collecting) return;
+  if (stateT <= CLEAR_REVEAL) { stateT = CLEAR_REVEAL + 1; sfx(SF_MENU); return; }
+  collecting = true; collectT = 0; sfx(SF_MENU);
+}
+
+// every frame of the clear screen: once the drops reached the ship, move on
+function clearTick() {
+  if (!collecting) return;
+  collectT++;
+  if (collectT > 10 && (livePickups() == 0 || collectT > 80)) nextStage();
+}
+
 function clearLine(y, label, v) {
   txt(label, 90, y, 14, C_GRAY, LEFT);
   txt(nf(v, 0), W - 90, y, 14, C_WHITE, RIGHT);
@@ -3352,6 +3391,7 @@ function drawPauseOverlay() {
   dimmer(160);
   if (pointerMoved()) for (let i = 0; i < 3; i++) if (inRect(mx(), my(), 0, pauseY(i) - 26, W, 52)) pauseSel = i;
   txt(tr("paused"), W / 2, H / 2 - 110, 40, C_YELLOW, CENTER);
+  if (!isTouch()) txt(tr("hint_pause"), W / 2, H - 40, 11, C_GRAY, CENTER);
   let lab = [ tr("resume"), tr("settings"), tr("quit") ];
   for (let i = 0; i < 3; i++) {
     if (pauseSel == i) menuBar(pauseY(i), 46);
@@ -3402,92 +3442,165 @@ function drawSettings() {
 }
 
 // =============================================================================
-//   TITLE
+//   TITLE  and  SHIP SELECT
 // =============================================================================
-function rowY(i) { return H - 150 + i * 46; }
+function rowY(i) { return H - 170 + i * 60; }
 
-// act: 0 up, 1 down, 2 left, 3 right, 4 confirm
+function openSelect() { inSelect = true; selRow = 0; cfPos = shipSel; sfx(SF_MENU); }
+
+// act: 0 up, 1 down, 4 confirm
 function titleAct(act) {
-  if (act == 0) { menuSel = (menuSel + 2) % 3; sfx(SF_MENU); }
-  else if (act == 1) { menuSel = (menuSel + 1) % 3; sfx(SF_MENU); }
-  else if (act == 2 || act == 3) {
-    let d = (act == 2) ? -1 : 1;
-    if (menuSel == 1) diffSel = (diffSel + 3 + d) % 3; else shipSel = (shipSel + 5 + d) % 5;
-    sfx(SF_MENU);
-  }
-  else if (act == 4) {
-    if (menuSel == 0) startGame();
-    else if (menuSel == 1) { diffSel = (diffSel + 1) % 3; sfx(SF_MENU); }
-    else openSettings();
-  }
+  if (act == 0 || act == 1) { menuSel = 1 - menuSel; sfx(SF_MENU); }
+  else if (act == 4) { if (menuSel == 0) openSelect(); else openSettings(); }
 }
 
 function titleClick(px, py) {
-  let to = topOff();
-  for (let i = 0; i < 5; i++) {
-    if (inRect(px, py, W / 2 + (i - 2) * 68 - 32, 352 + to - 32, 64, 64)) { shipSel = i; sfx(SF_MENU); return; }
-  }
-  if (py > 210 + to && py < 310 + to) {
-    if (px < W / 2 - 70) { shipSel = (shipSel + 4) % 5; sfx(SF_MENU); return; }
-    if (px > W / 2 + 70) { shipSel = (shipSel + 1) % 5; sfx(SF_MENU); return; }
-  }
-  for (let i = 0; i < 3; i++) {
-    if (inRect(px, py, 0, rowY(i) - 24, W, 48)) { menuSel = i; titleAct(4); return; }
+  if (inSelect) { selectClick(px, py); return; }
+  for (let i = 0; i < 2; i++) {
+    if (inRect(px, py, 0, rowY(i) - 28, W, 56)) { menuSel = i; titleAct(4); return; }
   }
 }
 
 function drawTitle() {
+  if (inSelect) { drawSelect(); return; }
   dimmer(110);                                                  // calm the scrolling space behind the menu
   let to = topOff();
-  if (pointerMoved()) for (let i = 0; i < 3; i++) if (inRect(mx(), my(), 0, rowY(i) - 24, W, 48)) menuSel = i;
+  if (pointerMoved()) for (let i = 0; i < 2; i++) if (inRect(mx(), my(), 0, rowY(i) - 28, W, 56)) menuSel = i;
 
   // ---- wordmark: plain white, one gold accent
-  spaced("HYPERION", W / 2, 96 + to, 54, C_WHITE, 4);
-  fillC(C_YELLOW); rect(W / 2 - 110, 130 + to, 220, 3);
-  spaced("STRIKE", W / 2, 162 + to, 26, C_YELLOW, 16);
+  spaced("HYPERION", W / 2, 130 + to, 54, C_WHITE, 4);
+  fillC(C_YELLOW); rect(W / 2 - 110, 164 + to, 220, 3);
+  spaced("STRIKE", W / 2, 196 + to, 26, C_YELLOW, 16);
 
-  // ---- selected ship
-  let by = 262 + to + sin(frameCount * 0.06) * 5;
+  // ---- the ship you flew last
+  let by = H / 2 + 20 + sin(frameCount * 0.06) * 5;
   spr(imgShipBig[shipSel], W / 2, by);
   let fl = 8 + random(12);
   fillC(C_ORANGE); rect(W / 2 - 20, round(by) + 44, 10, round(fl)); rect(W / 2 + 10, round(by) + 44, 10, round(fl));
   fillC(C_YELLOW); rect(W / 2 - 18, round(by) + 44, 6, round(fl * 0.6)); rect(W / 2 + 12, round(by) + 44, 6, round(fl * 0.6));
-  if (idiv(frameCount, 20) % 2 == 0) {
-    txt("<", W / 2 - 100, 262 + to, 30, C_YELLOW, CENTER);
-    txt(">", W / 2 + 100, 262 + to, 30, C_YELLOW, CENTER);
-  }
-
-  // ---- ship tiles: the selected one gets the gold frame
-  for (let i = 0; i < 5; i++) {
-    let cx = W / 2 + (i - 2) * 68;
-    let cy = 352 + to;
-    if (i == shipSel) {
-      fillC(255, 205, 76, 60); rect(cx - 30, cy - 30, 60, 60);
-      fillC(C_YELLOW);
-      rect(cx - 30, cy - 30, 60, 2); rect(cx - 30, cy + 28, 60, 2); rect(cx - 30, cy - 30, 2, 60); rect(cx + 28, cy - 30, 2, 60);
-      spr(imgShip[i], cx, cy);
-    } else {
-      spr(imgShip[i], cx, cy);
-      fillC(0, 0, 0, 120); rect(cx - 24, cy - 24, 48, 48);
-    }
-  }
-  txt(SHIP_NAME[shipSel], W / 2, 412 + to, 24, C_WHITE, CENTER);
-  txt(tr("gun" + shipSel), W / 2, 438 + to, 12, C_GRAY, CENTER);
-  txt(tr("skill" + shipSel), W / 2, 458 + to, 13, C_BLUE, CENTER);
-  let lab = [ tr("speed"), tr("hull"), tr("power") ];
-  for (let i = 0; i < 3; i++) {
-    txt(lab[i], W / 2 - 96, 488 + to + i * 18, 11, C_GRAY, LEFT);
-    for (let j = 0; j < 5; j++) { fillC(j < SHIP_RATE[shipSel][i] ? C_YELLOW : C_DGRAY); rect(W / 2 - 4 + j * 20, 484 + to + i * 18, 16, 8); }
-  }
 
   // ---- menu
-  if (menuSel == 0) menuBar(rowY(0), 44);
+  if (menuSel == 0) menuBar(rowY(0), 52);
   txt(tr("start"), W / 2, rowY(0), 28, menuSel == 0 ? C_YELLOW : C_WHITE, CENTER);
-  if (menuSel == 1) menuBar(rowY(1), 40);
-  txt(tr("difficulty") + "   < " + tr("diff" + diffSel) + " >", W / 2, rowY(1), 18, menuSel == 1 ? C_YELLOW : C_GRAY, CENTER);
-  if (menuSel == 2) menuBar(rowY(2), 40);
-  txt(tr("settings"), W / 2, rowY(2), 18, menuSel == 2 ? C_YELLOW : C_GRAY, CENTER);
-  txt(tr("highscore") + "  " + nf(hiScore, 8), W / 2, H - 18, 12, C_GRAY, CENTER);
+  if (menuSel == 1) menuBar(rowY(1), 52);
+  txt(tr("settings"), W / 2, rowY(1), 28, menuSel == 1 ? C_YELLOW : C_WHITE, CENTER);
+}
+
+// ---- ship select: coverflow of ship cards, then difficulty, then start
+function selCY() { return 300 + topOff(); }
+function selRowY(r) { return H - 185 + (r - 1) * 50; }       // r = 1 difficulty, 2 start, 3 back
+
+function cfOff(i) {
+  let o = i - cfPos;
+  if (o >= 2.5) o -= 5.0;
+  if (o < -2.5) o += 5.0;
+  return o;
+}
+function cfX(o) {
+  let a = abs(o);
+  let d = a <= 1.0 ? a * 150.0 : 150.0 + (a - 1.0) * 85.0;
+  return W / 2 + (o < 0 ? -d : d);
+}
+function cfScale(o) {
+  let a = abs(o);
+  return a <= 1.0 ? 1.0 - 0.22 * a : 0.78 - (a - 1.0) * 0.18;
+}
+
+function drawCard(i, cx, cy, sc, front, dim) {
+  pushM();
+  translate(cx, cy);
+  scale(sc);
+  fillC(8, 12, 30, 225); rect(-108, -160, 216, 320);
+  fillC(front ? (selRow == 0 ? C_YELLOW : C_WHITE) : C_DGRAY);
+  rect(-108, -160, 216, 2); rect(-108, 158, 216, 2); rect(-108, -160, 2, 320); rect(106, -160, 2, 320);
+  spr(imgShipBig[i], 0, -78 + (front ? sin(frameCount * 0.06) * 4 : 0));
+  txt(SHIP_NAME[i], 0, 10, 22, C_WHITE, CENTER);
+  txt(tr("gun" + i), 0, 36, 10, C_GRAY, CENTER);
+  txt(tr("skill" + i), 0, 60, 12, C_BLUE, CENTER);
+  let lab = [ tr("speed"), tr("hull"), tr("power") ];
+  for (let r = 0; r < 3; r++) {
+    txt(lab[r], -92, 96 + r * 22, 11, C_GRAY, LEFT);
+    for (let j = 0; j < 5; j++) { fillC(j < SHIP_RATE[i][r] ? C_YELLOW : C_DGRAY); rect(-8 + j * 20, 92 + r * 22, 16, 8); }
+  }
+  if (dim > 0) { fillC(0, 0, 0, dim); rect(-108, -160, 216, 320); }
+  popM();
+}
+
+function selectAct(act) {
+  if (act == 0) { selRow = (selRow + 3) % 4; sfx(SF_MENU); }
+  else if (act == 1) { selRow = (selRow + 1) % 4; sfx(SF_MENU); }
+  else if (act == 2 || act == 3) {
+    let d = (act == 2) ? -1 : 1;
+    if (selRow == 1) diffSel = (diffSel + 3 + d) % 3; else shipSel = (shipSel + 5 + d) % 5;
+    sfx(SF_MENU);
+  }
+  else if (act == 4) {
+    if (selRow == 0) { selRow = 1; sfx(SF_MENU); }
+    else if (selRow == 1) { selRow = 2; sfx(SF_MENU); }
+    else if (selRow == 2) { inSelect = false; startGame(); }
+    else { inSelect = false; sfx(SF_MENU); }
+  }
+  else if (act == 5) { inSelect = false; sfx(SF_MENU); }
+}
+
+function selectClick(px, py) {
+  for (let r = 1; r < 4; r++) {
+    if (inRect(px, py, 0, selRowY(r) - 24, W, 48)) {
+      selRow = r;
+      if (r == 1) { diffSel = (diffSel + 3 + (px < W / 2 ? -1 : 1)) % 3; sfx(SF_MENU); }
+      else selectAct(4);
+      return;
+    }
+  }
+  for (let layer = 0; layer < 4; layer++) {            // front cards first
+    for (let i = 0; i < 5; i++) {
+      let o = cfOff(i);
+      if (floor(abs(o) + 0.5) != layer) continue;
+      let sc = cfScale(o);
+      if (inRect(px, py, cfX(o) - 108 * sc, selCY() - 160 * sc, 216 * sc, 320 * sc)) {
+        if (i == shipSel) { selRow = 0; selectAct(4); } else { shipSel = i; selRow = 0; sfx(SF_MENU); }
+        return;
+      }
+    }
+  }
+}
+
+function drawSelect() {
+  dimmer(165);
+  let to = topOff();
+  if (pointerMoved()) {
+    for (let r = 1; r < 4; r++) if (inRect(mx(), my(), 0, selRowY(r) - 24, W, 48)) selRow = r;
+    if (inRect(mx(), my(), 0, selCY() - 165, W, 330)) selRow = 0;
+  }
+  let d = shipSel - cfPos;
+  if (d > 2.5) d -= 5.0;
+  if (d < -2.5) d += 5.0;
+  cfPos += d * 0.22;
+  if (cfPos < 0) cfPos += 5.0;
+  if (cfPos >= 5.0) cfPos -= 5.0;
+
+  spaced(tr("selship"), W / 2, 56 + to, 22, C_WHITE, 4);
+  txt(tr("highscore") + "  " + nf(hiScore, 8), W / 2, 84 + to, 11, C_GRAY, CENTER);
+
+  for (let layer = 3; layer >= 0; layer--) {          // back to front
+    for (let i = 0; i < 5; i++) {
+      let o = cfOff(i);
+      if (floor(abs(o) + 0.5) != layer) continue;
+      drawCard(i, cfX(o), selCY(), cfScale(o), layer == 0, floor(min(200.0, abs(o) * 170.0)));
+    }
+  }
+  if (selRow == 0 && idiv(frameCount, 20) % 2 == 0) {
+    txt("<", 22, selCY(), 30, C_YELLOW, CENTER);
+    txt(">", W - 22, selCY(), 30, C_YELLOW, CENTER);
+  }
+  for (let i = 0; i < 5; i++) { fillC(i == shipSel ? C_YELLOW : C_DGRAY); rect(W / 2 - 50 + i * 20, selCY() + 186, 12, 5); }
+
+  if (selRow == 1) menuBar(selRowY(1), 44);
+  txt(tr("difficulty") + "   < " + tr("diff" + diffSel) + " >", W / 2, selRowY(1), 20, selRow == 1 ? C_YELLOW : C_GRAY, CENTER);
+  if (selRow == 2) menuBar(selRowY(2), 48);
+  txt(tr("start"), W / 2, selRowY(2), 28, selRow == 2 ? C_YELLOW : C_WHITE, CENTER);
+  if (selRow == 3) menuBar(selRowY(3), 40);
+  txt(tr("back"), W / 2, selRowY(3), 18, selRow == 3 ? C_YELLOW : C_GRAY, CENTER);
 }
 
 // =============================================================================
@@ -3766,8 +3879,8 @@ function saveSettings() {
 function applyVolume() { if (sfxMaster) sfxMaster.gain.value = 0.5 * volPct / 75.0; }
 
 const FOOT_TEXT = [
-  '<b>WASD</b> / arrows move &middot; <b>Space</b> fire &middot; <b>X</b> skill &middot; <b>Shift</b> focus &middot; <b>P</b> pause &middot; ',
-  '<b>WASD</b> / panah gerak &middot; <b>Spasi</b> tembak &middot; <b>X</b> skill &middot; <b>Shift</b> fokus &middot; <b>P</b> jeda &middot; '
+  '<b>WASD</b> / arrows move &middot; <b>Space</b> fire &middot; <b>X</b> skill &middot; <b>Shift</b> precision &middot; <b>P</b> pause &middot; ',
+  '<b>WASD</b> / panah gerak &middot; <b>Spasi</b> tembak &middot; <b>X</b> skill &middot; <b>Shift</b> presisi &middot; <b>P</b> jeda &middot; '
 ];
 function applyLanguage() {
   try {
@@ -3872,12 +3985,14 @@ function onKeyDown(c) {
   const act = (c === 38 || c === 87) ? 0 : (c === 40 || c === 83) ? 1 : (c === 37 || c === 65) ? 2 :
               (c === 39 || c === 68) ? 3 : (c === 13 || c === 32 || c === 70) ? 4 : (c === 27 || c === 8) ? 5 : -1;
   if (inSettings) { if (act >= 0) settingsAct(act); return; }             // menus: WASD / arrows + Enter, Space or F
+  if (inSelect) { if (act >= 0) selectAct(act); return; }
   if (state === ST_TITLE) { if (act >= 0 && act !== 5) titleAct(act); return; }
   if (paused) {
     if (c === 80 || c === 27) { togglePause(); return; }
     if (act === 0 || act === 1 || act === 4) pauseAct(act);
     return;
   }
+  if (state === ST_CLEAR && act === 4) { clearConfirm(); return; }       // click / F / Space / Enter
   if (c === 70) { toggleFullscreen(); return; }                           // F  fullscreen (in game)
   if (c === 88 || c === 75) skillReq = true;                              // X / K  skill
   const go = (c === 13 || c === 32);
@@ -3885,7 +4000,6 @@ function onKeyDown(c) {
   else if (state === ST_WIN) { if (stateT > 100 && go) startStage(stage + 1); }
   else {
     if (c === 80 || c === 27) togglePause();                              // P / Esc
-    if (state === ST_CLEAR && stateT > 60 && c === 13) nextStage();
   }
 }
 
@@ -3908,7 +4022,7 @@ function handlePress(btn) {
   if (btn === 'right') skillReq = true;
   else if (btn === 'left') {
     mFire = true;
-    if (state === ST_CLEAR && stateT > 60) nextStage();
+    if (state === ST_CLEAR) clearConfirm();
   }
 }
 

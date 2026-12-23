@@ -1,5 +1,6 @@
 # local high score written by the game
 hyperion_strike/highscore.txt
+hyperion_strike/settings.txt
 
 # Processing export output
 **/applet/
