@@ -1929,7 +1929,7 @@ class Pickup {
         y += (player.y - y) / d * pull;
       }
     }
-    if (state == ST_CLEAR) { if (y < 450) y += 3; if (y > H - 120) { y = H - 120; vy = 0; } }   // boss down: drops wait to be collected
+    if (state == ST_CLEAR) { if (y < 450) y += 3; if (y > H - 18) { y = H - 18; vy = 0; } }   // boss down: drops wait to be collected
     else if (y > H + 40) dead = true;
   }
 
@@ -2575,10 +2575,6 @@ void render() {
   }
   if (inSettings && state == ST_TITLE) drawSettings();
 }
-
-void pushM() { pushMatrix(); }
-void popM() { popMatrix(); }
-int livePickups() { int n = 0; for (int i = 0; i < pickups.size(); i++) if (!pickups.get(i).dead) n++; return n; }
 
 void pushM() { pushMatrix(); }
 void popM() { popMatrix(); }

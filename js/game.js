@@ -2205,7 +2205,7 @@ class Pickup {
         this.y += (player.y - this.y) / d * pull;
       }
     }
-    if (state == ST_CLEAR) { if (this.y < 450) this.y += 3; if (this.y > H - 120) { this.y = H - 120; this.vy = 0; } }   // boss down: drops wait to be collected
+    if (state == ST_CLEAR) { if (this.y < 450) this.y += 3; if (this.y > H - 18) { this.y = H - 18; this.vy = 0; } }   // boss down: drops wait to be collected
     else if (this.y > H + 40) this.dead = true;
   }
 
@@ -2972,10 +2972,6 @@ function render() {
   }
   if (inSettings && state == ST_TITLE) drawSettings();
 }
-
-function pushM() { push(); }
-function popM() { pop(); }
-function livePickups() { let n = 0; for (let i = 0; i < pickups.length; i++) if (!pickups[i].dead) n++; return n; }
 
 function pushM() { push(); }
 function popM() { pop(); }
