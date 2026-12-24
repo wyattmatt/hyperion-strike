@@ -3024,7 +3024,7 @@ void drawGrazeRing(float x, float y, float hr) {
 // =============================================================================
 //   HUD
 // =============================================================================
-// on touch screens skill and pause are two circles of the same size, mirrored in the bottom corners
+// on touch screens skill (circle) and pause (square) sit mirrored in the bottom corners
 final int BTN_D = 64;
 final int BTN_EDGE = 48;          // centre distance from the side and from the bottom
 float skillBtnX() { return skillSide == 0 ? BTN_EDGE : W - BTN_EDGE; }
@@ -3114,17 +3114,11 @@ void drawHUD() {
     float cy = skillBtnY();
     float qx = pauseCX();
     float e = constrain(p.energy, 0, 100) / 100.0;
-    fill(0, 0, 0, 130); ellipse(sx, cy, BTN_D, BTN_D); ellipse(qx, cy, BTN_D, BTN_D);
-    fill(C_WHITE, 220); rect(qx - 9, cy - 11, 6, 22); rect(qx + 3, cy - 11, 6, 22);
-    // two identical rings; the skill one fills up with energy
-    noFill(); strokeWeight(4);
-    stroke(255, 255, 255, 45); ellipse(qx, cy, BTN_D - 6, BTN_D - 6); ellipse(sx, cy, BTN_D - 6, BTN_D - 6);
-    if (ready) {
-      stroke(255, 205, 76, blink ? 255 : 150); ellipse(sx, cy, BTN_D - 6, BTN_D - 6);
-    } else if (e > 0.01) {
-      stroke(78, 168, 232, 255); arc(sx, cy, BTN_D - 6, BTN_D - 6, -HALF_PI, -HALF_PI + TWO_PI * e);
-    }
-    noStroke();
+    // pause stays a small rounded square, skill stays the round energy gauge: they must not look alike
+    fill(0, 0, 0, 110); rect(qx - 22, cy - 20, 44, 40, 8);
+    fill(C_WHITE, 220); rect(qx - 8, cy - 10, 5, 20); rect(qx + 3, cy - 10, 5, 20);
+    fill(0, 0, 0, 120); ellipse(sx, cy, BTN_D, BTN_D);
+    spr(imgGauge[round(e * 16)], sx, cy);
     txt(tr("skillbtn"), sx, cy, 11, ready ? (blink ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
   }
 }

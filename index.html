@@ -38,7 +38,7 @@
       background: #070b1e;
     }
     #loading {
-      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: fixed; inset: 0; z-index: 10; background: #05070f; display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 14px; color: #e8edf5; font-size: 16px; letter-spacing: 3px;
     }
     #loading .bar { width: 200px; height: 6px; background: #1a2238; border-radius: 3px; overflow: hidden; }
@@ -56,7 +56,7 @@
   <div id="wrap">
     <div id="game"><div id="loading"><div>Loading<span class="dots"></span></div><div class="bar"><i id="barfill"></i></div></div></div>
     <div id="foot">
-      <b>WASD</b> / arrows move &middot; <b>Space</b> fire &middot; <b>X</b> skill &middot; <b>Shift</b> focus &middot; <b>P</b> pause &middot;
+      <b>WASD</b> move &middot; <b>SPACE</b> fire &middot; <b>E</b> skill &middot; <b>SHIFT</b> precision &middot; <b>P</b> pause &middot;
       <a href="https://github.com/wyattmatt/hyperion-strike">source on GitHub</a> &middot; MIT
     </div>
   </div>
