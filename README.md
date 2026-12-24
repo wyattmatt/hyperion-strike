@@ -72,16 +72,16 @@ The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from t
 | Move | Arrow keys / `WASD` | Move the pointer — the ship follows it | Drag — the ship floats just above your finger |
 | Fire | `Space` / `Z` (hold) | Left click (hold) | Automatic while a finger is down |
 | Precision move (slow + show hitbox) | `Shift` / `C` (hold) | — | — |
-| Skill (when the energy bar is full) | `E` / `K` | Right click | Tap the SKILL button (bottom-left by default, switchable in Options) |
+| Skill (when the energy bar is full) | `E` / `K` | Right click | Tap the SKILL button (bottom-left by default, switchable in Options on touch screens) |
 | Pause | `P` / `Esc` | Middle click, or the pause icon (bottom-right) | Tap the pause icon (bottom-right) |
 | Menus (title, ship select, pause, options) | `W` `S` / arrows to move, `A` `D` / arrows to change, `Enter` / `Space` / `F` to confirm, `Esc` to go back | Hover and click | Tap |
 | Skip the result panel, then collect and continue (after a boss) | `F` / `Space` / `Enter` | Left click | Tap anywhere |
 | Mute sound | `M` | — | — (use Options) |
 | Fullscreen *(web only, during play)* | `F` | — | — |
 
-These are the defaults. **Options → Controls** lets you give every action its own primary and secondary key (`Del` clears a slot, `Esc` cancels, and a key that is already taken is swapped over). Menus always use `W` `A` `S` `D` / arrows plus `Enter` / `Space` / `F`.
+These are the defaults. On desktop, **Options → Controls** lets you give every action its own primary and secondary key (`Del` clears a slot, `Esc` cancels, and a key that is already taken is swapped over). Menus always use `W` `A` `S` `D` / arrows plus `Enter` / `Space` / `F`.
 
-**Title screen:** START and OPTIONS. START opens the **ship select** screen: a coverflow of ship cards, each with its gun, skill and stats. `A` / `D` rotate the ships, `W` / `S` move between ship, DIFFICULTY and START, `F` / `Space` / `Enter` confirm and `Esc` goes back. You can also click or tap a card, the difficulty row and the buttons.
+**Title screen:** START and OPTIONS (the Processing version also has EXIT). START opens the **ship select** screen: a coverflow of ship cards, each with its gun, skill and stats. `A` / `D` rotate the ships, `W` / `S` move between ship, DIFFICULTY and START, `F` / `Space` / `Enter` confirm and `Esc` goes back. You can also click or tap a card, the difficulty row and the buttons.
 
 Keyboard and mouse can be mixed. Moving the mouse switches to mouse steering, and pressing a movement key switches back.
 

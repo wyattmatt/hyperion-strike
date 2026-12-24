@@ -371,6 +371,8 @@ void updateCursor() {
 float mx() { return mouseX; }
 float my() { return mouseY; }
 boolean isTouch() { return false; }
+boolean canExit() { return true; }
+void quitGame() { exit(); }
 int slen(String s) { return s.length(); }
 int detectLang() {
   String l = java.util.Locale.getDefault().getLanguage();
@@ -2585,7 +2587,7 @@ int livePickups() { int n = 0; for (int i = 0; i < pickups.size(); i++) if (!pic
 // =============================================================================
 String[] LANG_TABLE = {
   "stage|STAGE|TAHAP", "hi|HI|REKOR", "combo|COMBO|KOMBO", "skillready|SKILL READY|SKILL SIAP", "skillbtn|SKILL|SKILL",
-  "start|START|MULAI", "settings|OPTIONS|OPSI", "highscore|HI-SCORE|REKOR", "selship|SELECT SHIP|PILIH KAPAL",
+  "start|START|MULAI", "settings|OPTIONS|OPSI", "highscore|HI-SCORE|REKOR", "selship|SELECT SHIP|PILIH KAPAL", "exit|EXIT|KELUAR",
   "lives|LIVES|NYAWA", "gunlv|GUN|SENJATA",
   "hint_move|move|gerak", "hint_fire|fire|tembak", "hint_skill|skill|skill", "hint_focus|slow + hitbox|pelan + hitbox", "hint_pause|pause|jeda", "foot_focus|precision|presisi",
   "set_keys|Controls|Kontrol", "controls|CONTROLS|KONTROL", "primary|PRIMARY|UTAMA", "secondary|SECONDARY|CADANGAN",
@@ -2732,8 +2734,8 @@ void changeSetting(int r, int dir) {
 
 // act: 0 up, 1 down, 2 left, 3 right, 4 confirm, 5 back
 void settingsAct(int act) {
-  if (act == 0) { setSel = (setSel + SET_N - 1) % SET_N; sfx(SF_MENU); }
-  else if (act == 1) { setSel = (setSel + 1) % SET_N; sfx(SF_MENU); }
+  if (act == 0) { do { setSel = (setSel + SET_N - 1) % SET_N; } while (!rowShown(setSel)); sfx(SF_MENU); }
+  else if (act == 1) { do { setSel = (setSel + 1) % SET_N; } while (!rowShown(setSel)); sfx(SF_MENU); }
   else if (act == 2) { if (setSel < 8) changeSetting(setSel, -1); }
   else if (act == 3) { if (setSel < 8) changeSetting(setSel, 1); }
   else if (act == 4) { if (setSel == SET_N - 1) closeSettings(); else if (setSel != 1) changeSetting(setSel, 1); }
@@ -2741,7 +2743,18 @@ void settingsAct(int act) {
 }
 
 float topOff() { return (H - 720) * 0.3; }
-float setY(int r) { return 170 + topOff() + r * 44 + (r >= 2 ? 16 : 0) + (r >= 6 ? 16 : 0) + (r >= 8 ? 16 : 0) + (r >= 9 ? 16 : 0); }
+// row 6 (skill button side) only exists on touch screens, row 8 (key bindings) only with a keyboard
+boolean rowShown(int r) {
+  if (r == 6) return isTouch();
+  if (r == 8) return !isTouch();
+  return true;
+}
+float setY(int r) {
+  float y = 170 + topOff() + r * 44 + (r >= 2 ? 16 : 0) + (r >= 6 ? 16 : 0) + (r >= 8 ? 16 : 0) + (r >= 9 ? 16 : 0);
+  if (r > 6 && !rowShown(6)) y -= 44;
+  if (r > 8 && !rowShown(8)) y -= 44;
+  return y;
+}
 
 void setSlider(float px) {
   volPct = constrain(round((px - SLIDER_X0) / 180.0 * 20) * 5, 0, 100);
@@ -2750,7 +2763,7 @@ void setSlider(float px) {
 
 void settingsPress(float px, float py) {
   for (int r = 0; r < SET_N; r++) {
-    if (inRect(px, py, 30, setY(r) - 22, W - 60, 44)) {
+    if (rowShown(r) && inRect(px, py, 30, setY(r) - 22, W - 60, 44)) {
       setSel = r;
       if (r == SET_N - 1) closeSettings();
       else if (r == 1) { if (px > SLIDER_X0 - 14) { sliderDrag = true; setSlider(px); } }
@@ -2770,7 +2783,7 @@ String settingValue(int r) {
     case 2: return optShake ? tr("on") : tr("off");
     case 3: return optFlash ? tr("on") : tr("off");
     case 4: return optLowFx ? tr("fxlow") : tr("fxfull");
-    case 5: return optHitbox ? tr("hitalways") : tr("hitfocus");
+    case 5: return isTouch() ? (optHitbox ? tr("on") : tr("off")) : (optHitbox ? tr("hitalways") : tr("hitfocus"));
     case 6: return skillSide == 0 ? tr("left") : tr("right");
     case 8: return ">";
   }
@@ -3011,16 +3024,23 @@ void drawGrazeRing(float x, float y, float hr) {
 // =============================================================================
 //   HUD
 // =============================================================================
-float skillBtnX() { return skillSide == 0 ? 52 : W - 52; }
-float skillBtnY() { return H - 64; }
-float pauseBtnX() { return (isTouch() && skillSide == 1) ? 10 : W - 54; }
+// on touch screens skill and pause are two circles of the same size, mirrored in the bottom corners
+final int BTN_D = 64;
+final int BTN_EDGE = 48;          // centre distance from the side and from the bottom
+float skillBtnX() { return skillSide == 0 ? BTN_EDGE : W - BTN_EDGE; }
+float skillBtnY() { return H - BTN_EDGE; }
+float pauseBtnX() { return W - 54; }                               // desktop: left edge of the small button
+float pauseCX() { return skillSide == 1 ? BTN_EDGE : W - BTN_EDGE; }  // touch: centre of the circle
 
 boolean skillBtnHit(float px, float py) {
   return isTouch() && sq(px - skillBtnX()) + sq(py - skillBtnY()) < 48 * 48;
 }
 
 boolean hudClick(float px, float py) {
-  if (state >= ST_INTRO && state <= ST_CLEAR && !paused && inRect(px, py, pauseBtnX() - 6, H - 56, 56, 52)) { togglePause(); return true; }
+  if (state >= ST_INTRO && state <= ST_CLEAR && !paused) {
+    boolean hit = isTouch() ? inRect(px, py, pauseCX() - 36, H - BTN_EDGE - 36, 72, 72) : inRect(px, py, pauseBtnX() - 6, H - 56, 56, 52);
+    if (hit) { togglePause(); return true; }
+  }
   return false;
 }
 
@@ -3084,16 +3104,28 @@ void drawHUD() {
     sx = statusIcon(sx, P_INVINC, p.invincT / 420.0, "");
   }
 
-  // ---- bottom: pause button, and the skill button on touch screens (the thumb that is not steering)
-  float px = pauseBtnX();
-  fill(0, 0, 0, 110); rect(px, H - 50, 44, 40, 8);
-  fill(C_WHITE, 220); rect(px + 14, H - 40, 5, 20); rect(px + 25, H - 40, 5, 20);
-  if (isTouch()) {
+  // ---- bottom: pause button, and on touch screens the skill button (the thumb that is not steering)
+  if (!isTouch()) {
+    float px = pauseBtnX();
+    fill(0, 0, 0, 110); rect(px, H - 50, 44, 40, 8);
+    fill(C_WHITE, 220); rect(px + 14, H - 40, 5, 20); rect(px + 25, H - 40, 5, 20);
+  } else {
     float sx = skillBtnX();
-    float sy2 = skillBtnY();
-    fill(0, 0, 0, 120); ellipse(sx, sy2, 64, 64);
-    spr(imgGauge[round(constrain(p.energy, 0, 100) / 100.0 * 16)], sx, sy2);
-    txt(tr("skillbtn"), sx, sy2, 11, ready ? (idiv(frameCount, 6) % 2 == 0 ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
+    float cy = skillBtnY();
+    float qx = pauseCX();
+    float e = constrain(p.energy, 0, 100) / 100.0;
+    fill(0, 0, 0, 130); ellipse(sx, cy, BTN_D, BTN_D); ellipse(qx, cy, BTN_D, BTN_D);
+    fill(C_WHITE, 220); rect(qx - 9, cy - 11, 6, 22); rect(qx + 3, cy - 11, 6, 22);
+    // two identical rings; the skill one fills up with energy
+    noFill(); strokeWeight(4);
+    stroke(255, 255, 255, 45); ellipse(qx, cy, BTN_D - 6, BTN_D - 6); ellipse(sx, cy, BTN_D - 6, BTN_D - 6);
+    if (ready) {
+      stroke(255, 205, 76, blink ? 255 : 150); ellipse(sx, cy, BTN_D - 6, BTN_D - 6);
+    } else if (e > 0.01) {
+      stroke(78, 168, 232, 255); arc(sx, cy, BTN_D - 6, BTN_D - 6, -HALF_PI, -HALF_PI + TWO_PI * e);
+    }
+    noStroke();
+    txt(tr("skillbtn"), sx, cy, 11, ready ? (blink ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
   }
 }
 
@@ -3228,10 +3260,11 @@ void pauseClick(float px, float py) {
 void drawSettings() {
   if (inKeys) { drawKeys(); return; }
   dimmer(200);
-  if (pointerMoved() && !sliderDrag) for (int r = 0; r < SET_N; r++) if (inRect(mx(), my(), 30, setY(r) - 22, W - 60, 44)) setSel = r;
+  if (pointerMoved() && !sliderDrag) for (int r = 0; r < SET_N; r++) if (rowShown(r) && inRect(mx(), my(), 30, setY(r) - 22, W - 60, 44)) setSel = r;
   txt(tr("settings"), W / 2, 90 + topOff(), 30, C_YELLOW, CENTER);
   String[] lab = { tr("set_sfx"), tr("set_vol"), tr("set_shake"), tr("set_flash"), tr("set_fx"), tr("set_hit"), tr("set_skill"), tr("set_lang"), tr("set_keys") };
   for (int r = 0; r < SET_N - 1; r++) {
+    if (!rowShown(r)) continue;
     float y = setY(r);
     boolean sel = (setSel == r);
     if (sel) menuBar(y, 40);
@@ -3242,6 +3275,8 @@ void drawSettings() {
       fill(soundOn ? C_YELLOW : C_DGRAY); rect(SLIDER_X0, y - 3, kx - SLIDER_X0, 6);
       fill(sel || sliderDrag ? C_WHITE : C_GRAY); rect(kx - 4, y - 10, 8, 20);
       txt(volPct + "%", W - 60, y, 14, soundOn ? C_YELLOW : C_DGRAY, RIGHT);
+    } else if (r == 8) {                                       // opens a screen: one arrow only
+      txt(">", W - 60, y, 14, sel ? C_YELLOW : C_GRAY, RIGHT);
     } else {
       txt((sel ? "< " : "") + settingValue(r) + (sel ? " >" : ""), W - 60, y, 14, settingOn(r) ? C_YELLOW : C_GRAY, RIGHT);
     }
@@ -3253,19 +3288,21 @@ void drawSettings() {
 // =============================================================================
 //   TITLE  and  SHIP SELECT
 // =============================================================================
-float rowY(int i) { return H - 170 + i * 60; }
+int menuN() { return canExit() ? 3 : 2; }
+float rowY(int i) { return H - 170 - (menuN() - 2) * 40 + i * 60; }
 
 void openSelect() { inSelect = true; selRow = 0; cfPos = shipSel; sfx(SF_MENU); }
 
 // act: 0 up, 1 down, 4 confirm
 void titleAct(int act) {
-  if (act == 0 || act == 1) { menuSel = 1 - menuSel; sfx(SF_MENU); }
-  else if (act == 4) { if (menuSel == 0) openSelect(); else openSettings(); }
+  if (act == 0) { menuSel = (menuSel + menuN() - 1) % menuN(); sfx(SF_MENU); }
+  else if (act == 1) { menuSel = (menuSel + 1) % menuN(); sfx(SF_MENU); }
+  else if (act == 4) { if (menuSel == 0) openSelect(); else if (menuSel == 1) openSettings(); else quitGame(); }
 }
 
 void titleClick(float px, float py) {
   if (inSelect) { selectClick(px, py); return; }
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < menuN(); i++) {
     if (inRect(px, py, 0, rowY(i) - 28, W, 56)) { menuSel = i; titleAct(4); return; }
   }
 }
@@ -3274,7 +3311,7 @@ void drawTitle() {
   if (inSelect) { drawSelect(); return; }
   dimmer(110);                                                  // calm the scrolling space behind the menu
   float to = topOff();
-  if (pointerMoved()) for (int i = 0; i < 2; i++) if (inRect(mx(), my(), 0, rowY(i) - 28, W, 56)) menuSel = i;
+  if (pointerMoved()) for (int i = 0; i < menuN(); i++) if (inRect(mx(), my(), 0, rowY(i) - 28, W, 56)) menuSel = i;
 
   // ---- wordmark: plain white, one gold accent
   spaced("HYPERION", W / 2, 130 + to, 54, C_WHITE, 4);
@@ -3293,6 +3330,10 @@ void drawTitle() {
   txt(tr("start"), W / 2, rowY(0), 28, menuSel == 0 ? C_YELLOW : C_WHITE, CENTER);
   if (menuSel == 1) menuBar(rowY(1), 52);
   txt(tr("settings"), W / 2, rowY(1), 28, menuSel == 1 ? C_YELLOW : C_WHITE, CENTER);
+  if (canExit()) {
+    if (menuSel == 2) menuBar(rowY(2), 52);
+    txt(tr("exit"), W / 2, rowY(2), 28, menuSel == 2 ? C_YELLOW : C_WHITE, CENTER);
+  }
 }
 
 // ---- ship select: coverflow of ship cards, then difficulty, then start
