@@ -16,7 +16,7 @@
   <img src="docs/screenshots/boss.png" width="23%" alt="Boss fight against the Mothership">
 </p>
 
-Dodge bullet patterns, get near-misses for energy, chain kills into a combo multiplier, and unleash a ship-specific super skill to turn a fight around. Everything is drawn from a single 16×16 pixel-art sprite set and scaled up with crisp nearest-neighbour rendering, and the sound effects are synthesized in code, so there are **no audio files and nothing to install** to play the web version.
+Dodge bullet patterns, graze close calls for energy, chain kills into a combo multiplier, and unleash a ship-specific super skill to turn a fight around. Everything is drawn from a single 16×16 pixel-art sprite set and scaled up with crisp nearest-neighbour rendering, and the sound effects are synthesized in code, so there are **no audio files and nothing to install** to play the web version.
 
 ## Highlights
 
@@ -24,12 +24,12 @@ Dodge bullet patterns, get near-misses for energy, chain kills into a combo mult
 - **5 playable ships**, each with its own 5-level weapon *and* its own skill.
 - **5 stages** with their own enemy mix, background palette and hazards, each ending in a **three-phase boss**.
 - **10 enemy types** with distinct movement and bullet patterns, plus tanky elites mid-stage.
-- **Classic shmup feel:** a tiny 4 px hitbox, a slow *focus* mode that reveals it, near-miss bonuses and a combo multiplier up to **x8**.
+- **Classic shmup feel:** a tiny 4 px hitbox, a slow *focus* mode that reveals it, graze bonuses and a combo multiplier up to **x8**.
 - **A full set of pickups:** weapon upgrades, wingman drones, shields, spiky armor, invincibility, extra lives, and more.
 - **3 difficulties** and **endless loops** after you save the galaxy.
 - **Auto-pause** when the window or tab loses focus.
 - **Persistent high score**, saved in your browser (web) or next to the sketch (Processing).
-- **Options menu** (from the title or pause menu): sound with a volume slider, screen shake, flash effects, particles, hitbox display, which side the touch skill button sits on, and **English / Bahasa Indonesia**. Saved between sessions.
+- **Options menu** (from the title or pause menu): **custom key bindings** (a primary and a secondary key for every action), sound with a volume slider, screen shake, flash effects, particles, hitbox display, which side the touch skill button sits on, and **English / Bahasa Indonesia**. Saved between sessions.
 - **Boss rewards stay on screen** after a boss falls: fly through them yourself, or click, or press `F` / `Space` / `Enter`: the first press shows the whole result panel, the next one sends every drop flying into your ship and continues.
 
 ## Play
@@ -70,14 +70,16 @@ The window is 540 × 720 and runs at 60 fps. The sketch loads its sprites from t
 | Action | Keyboard | Mouse | Touch |
 |---|---|---|---|
 | Move | Arrow keys / `WASD` | Move the pointer — the ship follows it | Drag — the ship floats just above your finger |
-| Fire | `Space` / `Z` / `J` (hold) | Left click (hold) | Automatic while a finger is down |
+| Fire | `Space` / `Z` (hold) | Left click (hold) | Automatic while a finger is down |
 | Precision move (slow + show hitbox) | `Shift` / `C` (hold) | — | — |
-| Skill (when the energy bar is full) | `X` / `K` | Right click | Tap the SKILL button (bottom-left by default, switchable in Options) |
+| Skill (when the energy bar is full) | `E` / `K` | Right click | Tap the SKILL button (bottom-left by default, switchable in Options) |
 | Pause | `P` / `Esc` | Middle click, or the pause icon (bottom-right) | Tap the pause icon (bottom-right) |
 | Menus (title, ship select, pause, options) | `W` `S` / arrows to move, `A` `D` / arrows to change, `Enter` / `Space` / `F` to confirm, `Esc` to go back | Hover and click | Tap |
 | Skip the result panel, then collect and continue (after a boss) | `F` / `Space` / `Enter` | Left click | Tap anywhere |
 | Mute sound | `M` | — | — (use Options) |
 | Fullscreen *(web only, during play)* | `F` | — | — |
+
+These are the defaults. **Options → Controls** lets you give every action its own primary and secondary key (`Del` clears a slot, `Esc` cancels, and a key that is already taken is swapped over). Menus always use `W` `A` `S` `D` / arrows plus `Enter` / `Space` / `F`.
 
 **Title screen:** START and OPTIONS. START opens the **ship select** screen: a coverflow of ship cards, each with its gun, skill and stats. `A` / `D` rotate the ships, `W` / `S` move between ship, DIFFICULTY and START, `F` / `Space` / `Enter` confirm and `Esc` goes back. You can also click or tap a card, the difficulty row and the buttons.
 
@@ -88,7 +90,7 @@ Keyboard and mouse can be mixed. Moving the mouse switches to mouse steering, an
 Survive each stage, then beat its boss. Wave after wave of enemies fly in, and enemies that **blink white carry a power-up**.
 
 - **Hitbox:** your real hitbox is only a few pixels wide. Hold **Shift** (precision move) to slow down and see it.
-- **Near miss:** flying close to a bullet without being hit gives bonus score and charges your skill.
+- **Graze:** a bullet that passes through the thin ring around your core hitbox (twice its radius, drawn while Shift is held) without touching the core scores 25 points, charges your skill and pops a gold "+GRAZE". Each bullet grazes once.
 - **Combo:** every kill extends a 2.5 s combo timer. The multiplier is `1 + combo / 5`, capped at **x8**. Getting hit resets it.
 - **Skill energy:** the energy bar at the top left fills from kills, grazes, damage dealt to bosses and Energy pickups. When it is full, use your skill.
 - **Weapon level:** weapon pickups raise your weapon from level 1 to 5. Losing a life drops it by one level.
@@ -98,7 +100,7 @@ Survive each stage, then beat its boss. Wave after wave of enemies fly in, and e
 
 | Where | What |
 |---|---|
-| Top left | Ship name and extra **lives**, hull hearts, skill energy bar (with the `X` key cap on desktop), **gun** level |
+| Top left | `SHIP ×lives`, hull hearts, skill energy bar (with the skill key cap on desktop), **gun** level |
 | Top right | Stage, score, high score, coins and combo with its timer bar |
 | Under the top | Boss name and health bar (phase markers at 66% and 33%) |
 | Bottom centre | Active power-up icons with timers |
@@ -167,7 +169,7 @@ Blinking enemies always drop one. Ordinary kills sometimes drop coins.
 ## Scoring
 
 - Kills score `base points × combo multiplier`.
-- A near miss is worth 10 points, and collecting coins helps keep your combo alive.
+- A graze is worth 25 points, and collecting coins helps keep your combo alive.
 - Boss defeat gives a bonus of `5,000 + 2,500 × stage`, plus **1,000 per remaining heart** and a **10,000 no-damage bonus** if you took no hits in the stage.
 - You earn an **extra life** at 30,000 points, at 100,000, and then every 100,000.
 - Options are stored the same way (`settings.txt` next to the sketch for Processing).

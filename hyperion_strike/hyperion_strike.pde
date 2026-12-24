@@ -9,7 +9,7 @@
 //     Move ........ Arrow keys / WASD
 //     Fire ........ SPACE / Z / J   (hold)
 //     Focus ....... SHIFT / C       (hold: slow, precise movement + shows hitbox)
-//     Skill ....... X / K           (when the energy ring is full)
+//     Skill ....... E / K           (when the energy bar is full)
 //     Pause ....... P / ESC         Mute: M     Settings: O
 //     MOUSE ....... move = steer ship, LEFT click = fire, RIGHT click = skill,
 //                   MIDDLE click = pause  (menus are clickable too)
@@ -285,21 +285,11 @@ void gameOver() {
 void togglePause() { paused = !paused; pauseSel = 0; sfx(SF_MENU); }
 
 // -------------------------------------------------------------------- input
-void readKeys() {
-  kLeft  = kd[LEFT]  || kd['A'];
-  kRight = kd[RIGHT] || kd['D'];
-  kUp    = kd[UP]    || kd['W'];
-  kDown  = kd[DOWN]  || kd['S'];
-  kFire  = kd[32] || kd['Z'] || kd['J'] || mFire;
-  kFocus = kd[SHIFT] || kd['C'];
-  kSkill = kd['X'] || kd['K'];
-}
-
 void keyPressed() {
   if (key == ESC) key = 0;                 // never let ESC quit the sketch
   int c = keyCode;
   if (c < 0 || c >= kd.length) return;
-  if (c == LEFT || c == RIGHT || c == UP || c == DOWN || c == 'A' || c == 'D' || c == 'W' || c == 'S') mouseMode = false;
+  if (isMoveKey(c) || c == LEFT || c == RIGHT || c == UP || c == DOWN || c == 'A' || c == 'D' || c == 'W' || c == 'S') mouseMode = false;
   boolean first = !kd[c];
   kd[c] = true;
   if (first) onKeyDown(c);
@@ -318,24 +308,26 @@ void focusLost() {
 }
 
 void onKeyDown(int c) {
+  if (keyWait) { keyCapture(c); return; }
   if (c == 'M') { soundOn = !soundOn; saveSettings(); return; }
   int act = (c == UP || c == 'W') ? 0 : (c == DOWN || c == 'S') ? 1 : (c == LEFT || c == 'A') ? 2 :
             (c == RIGHT || c == 'D') ? 3 : (c == ENTER || c == RETURN || c == 32 || c == 'F') ? 4 : (c == ESC || c == BACKSPACE) ? 5 : -1;
+  if (inKeys) { if (act >= 0) keysAct(act); return; }
   if (inSettings) { if (act >= 0) settingsAct(act); return; }     // menus: WASD / arrows + Enter, Space or F
   if (inSelect) { if (act >= 0) selectAct(act); return; }
   if (state == ST_TITLE) { if (act >= 0 && act != 5) titleAct(act); return; }
   if (paused) {
-    if (c == 'P' || c == ESC) { togglePause(); return; }
+    if (isBound(c, 7) || c == ESC) { togglePause(); return; }
     if (act == 0 || act == 1 || act == 4) pauseAct(act);
     return;
   }
   if (state == ST_CLEAR && act == 4) { clearConfirm(); return; }
-  if (c == 'X' || c == 'K') skillReq = true;
+  if (isBound(c, 5)) skillReq = true;
   boolean go = (c == ENTER || c == RETURN || c == 32);
   if (state == ST_OVER) { if (stateT > 70 && go) toTitle(); }
   else if (state == ST_WIN) { if (stateT > 100 && go) startStage(stage + 1); }
   else {
-    if (c == 'P' || c == ESC) togglePause();
+    if (isBound(c, 7) || c == ESC) togglePause();
   }
 }
 
@@ -345,6 +337,7 @@ void mouseDragged() { mouseMode = true; if (sliderDrag) setSlider(mouseX); }
 
 void mousePressed() {
   mouseMode = true;
+  if (inKeys) { if (mouseButton == LEFT) keysPress(mouseX, mouseY); return; }
   if (inSettings) { if (mouseButton == LEFT) settingsPress(mouseX, mouseY); return; }
   if (mouseButton == CENTER) {
     if (state >= ST_INTRO && state <= ST_CLEAR) togglePause();
@@ -735,8 +728,8 @@ void drawBg() {
 //   SOUND  (tiny chiptune synth - no audio files needed)
 // =============================================================================
 final int SF_SHOOT = 0, SF_HIT = 1, SF_BOOM = 2, SF_BIGBOOM = 3, SF_COIN = 4, SF_POWER = 5,
-          SF_HURT = 6, SF_SKILL = 7, SF_WARN = 8, SF_CLEAR = 9, SF_MENU = 10, SF_NOVA = 11;
-final int NSFX = 12;
+          SF_HURT = 6, SF_SKILL = 7, SF_WARN = 8, SF_CLEAR = 9, SF_MENU = 10, SF_NOVA = 11, SF_GRAZE = 12;
+final int NSFX = 13;
 final float SR = 22050;
 Clip[][] sfxPool = new Clip[NSFX][];
 int[] sfxIdx = new int[NSFX];
@@ -783,6 +776,7 @@ byte[] synthFor(int id) {
     case SF_CLEAR:   return concat(concat(tone(523, 523, 110, 1, 0.3), tone(523, 523, 110, 1, 0.3)),
                                    concat(tone(659, 659, 110, 1, 0.3), tone(784, 784, 420, 1, 0.3)));
     case SF_MENU:    return tone(660, 880, 60, 1, 0.25);
+    case SF_GRAZE:   return tone(1900, 2700, 35, 1, 0.16);
     default:         return tone(1300, 90, 650, 3, 0.55);
   }
 }
@@ -851,8 +845,8 @@ void scoreKill(int base) {
 
 void graze() {
   grazeCount++;
-  addScore(10);
-  if (player != null) player.gainEnergy(0.8);
+  addScore(25);
+  if (player != null) player.gainEnergy(2.0);
   comboT = max(comboT, 100);
 }
 
@@ -1013,11 +1007,11 @@ class Player {
     float dy = (kDown ? 1 : 0) - (kUp ? 1 : 0);
     if (dx != 0 && dy != 0) { dx *= 0.7071; dy *= 0.7071; }
     x = constrain(x + dx * s, 24, W - 24);
-    y = constrain(y + dy * s, 90, H - 30);
+    y = constrain(y + dy * s, 30, H - 30);
     if (mouseMode) {                       // ship chases the mouse pointer
       float cap = kFocus ? s * 2.4 : 80;   // follow the pointer almost 1:1; Focus keeps it slow and precise
       x = constrain(x + constrain(mouseX - x, -cap, cap), 24, W - 24);
-      y = constrain(y + constrain(mouseY - y, -cap, cap), 90, H - 30);
+      y = constrain(y + constrain(mouseY - y, -cap, cap), 30, H - 30);
     }
 
     // ---- helpers follow
@@ -1315,6 +1309,7 @@ class Player {
       sprRot(imgCross, x, y, frameCount * 0.04);
       rectC(x, y, 8, 8, C_RED);
       rectC(x, y, 4, 4, C_WHITE);
+      drawGrazeRing(x, y, hitR);
     }
     // hyper laser beam
     if (type == 1 && skillT > 0) drawBeam();
@@ -1404,10 +1399,10 @@ void collideAll() {
     }
     if (d2 < sq(b.r + p.hitR)) {
       if (p.hurt() && !b.solid) b.dead = true;
-    } else if (!b.grazed && d2 < sq(b.r + 24) && p.canGraze()) {
+    } else if (!b.grazed && p.canGraze() && grazeNear(b.x, b.y, b.vx, b.vy, b.r, p.x, p.y, p.hitR)) {
       b.grazed = true;
       graze();
-      fxSpark(b.x, b.y, 1, 1);
+      grazeFx(b.x, b.y);
     }
   }
 
@@ -2585,6 +2580,10 @@ void pushM() { pushMatrix(); }
 void popM() { popMatrix(); }
 int livePickups() { int n = 0; for (int i = 0; i < pickups.size(); i++) if (!pickups.get(i).dead) n++; return n; }
 
+void pushM() { pushMatrix(); }
+void popM() { popMatrix(); }
+int livePickups() { int n = 0; for (int i = 0; i < pickups.size(); i++) if (!pickups.get(i).dead) n++; return n; }
+
 // =============================================================================
 //   LANGUAGE  (EN / ID)      each entry is  key|English|Indonesia
 // =============================================================================
@@ -2592,7 +2591,11 @@ String[] LANG_TABLE = {
   "stage|STAGE|TAHAP", "hi|HI|REKOR", "combo|COMBO|KOMBO", "skillready|SKILL READY|SKILL SIAP", "skillbtn|SKILL|SKILL",
   "start|START|MULAI", "settings|OPTIONS|OPSI", "highscore|HI-SCORE|REKOR", "selship|SELECT SHIP|PILIH KAPAL",
   "lives|LIVES|NYAWA", "gunlv|GUN|SENJATA",
-  "hint_pause|WASD move - Space fire - X skill - Shift slow + hitbox|WASD gerak - Spasi tembak - X skill - Shift pelan + hitbox",
+  "hint_move|move|gerak", "hint_fire|fire|tembak", "hint_skill|skill|skill", "hint_focus|slow + hitbox|pelan + hitbox", "hint_pause|pause|jeda", "foot_focus|precision|presisi",
+  "set_keys|Controls|Kontrol", "controls|CONTROLS|KONTROL", "primary|PRIMARY|UTAMA", "secondary|SECONDARY|CADANGAN",
+  "act0|MOVE UP|GERAK ATAS", "act1|MOVE DOWN|GERAK BAWAH", "act2|MOVE LEFT|GERAK KIRI", "act3|MOVE RIGHT|GERAK KANAN",
+  "act4|FIRE|TEMBAK", "act5|SKILL|SKILL", "act6|PRECISION|PRESISI", "act7|PAUSE|JEDA",
+  "reset|RESET TO DEFAULT|KEMBALIKAN BAWAAN", "presskey|PRESS KEY|TEKAN TOMBOL", "keyhint|ESC cancel - DEL clear|ESC batal - DEL hapus",
   "speed|SPEED|KECEPATAN", "hull|HULL|BADAN", "power|POWER|DAYA", "difficulty|DIFFICULTY|KESULITAN",
   "diff0|EASY|MUDAH", "diff1|NORMAL|NORMAL", "diff2|HARD|SULIT",
   "gun0|Twin rapid blasters|Dua senapan tembak cepat", "gun1|Wide fan cannon|Meriam sebar lebar",
@@ -2608,7 +2611,7 @@ String[] LANG_TABLE = {
   "nodmg|NO DAMAGE BONUS|BONUS TANPA LUKA", "collect|COLLECT & CONTINUE|AMBIL & LANJUT",
   "warning|WARNING|PERINGATAN", "loop|LOOP|PUTARAN", "gameover|GAME OVER|GAME OVER", "score|SCORE|SKOR",
   "best|BEST|TERBAIK", "newhi|NEW HIGH SCORE!|REKOR BARU!", "coins|COINS|KOIN", "maxcombo|MAX COMBO|KOMBO MAKS",
-  "graze|NEAR MISSES|NYARIS KENA", "reached|REACHED STAGE|SAMPAI TAHAP",
+  "graze|GRAZE|SENGGOL", "reached|REACHED STAGE|SAMPAI TAHAP",
   "cont_k|PRESS ENTER|TEKAN ENTER", "cont_t|TAP TO CONTINUE|KETUK UNTUK LANJUT",
   "win1|YOU SAVED|KAMU SELAMATKAN", "win2|THE GALAXY!|GALAKSI!", "finalscore|FINAL SCORE|SKOR AKHIR",
   "invasion|THE INVASION RETURNS STRONGER...|INVASI KEMBALI LEBIH KUAT...",
@@ -2665,13 +2668,29 @@ final int CLEAR_REVEAL = 150;
 int pauseSel = 0;             // pause menu: 0 RESUME, 1 SETTINGS, 2 QUIT
 float lastHX = -1;
 float lastHY = -1;
-final int SET_N = 9;
+final int SET_N = 10;
+final int KB_N = 16;
+int[] KB_DEF = { 87, 38,  83, 40,  65, 37,  68, 39,  32, 90,  69, 75,  16, 67,  80, 27 };
+// order: up, down, left, right, fire, skill, precision, pause - each with a primary and a secondary key
+int[] keyBind = { 87, 38,  83, 40,  65, 37,  68, 39,  32, 90,  69, 75,  16, 67,  80, 27 };
+boolean inKeys = false;
+boolean keyWait = false;
+int keyRow = 0;
+int keyCol = 0;
+int lastGrazeFx = -99;
+final float GRAZE_RING = 2.0;      // graze ring = core hit radius x 2 (vibe-game.org/en/feel/graze-bonus)
 final int SLIDER_X0 = 240;
 final int SLIDER_W = 180;
 
+String kbEncode() {
+  String s = "";
+  for (int i = 0; i < KB_N; i++) s += "kb" + i + "=" + keyBind[i] + ";";
+  return s;
+}
+
 String settingsEncode() {
   return "snd=" + (soundOn ? 1 : 0) + ";vlm=" + volPct + ";shk=" + (optShake ? 1 : 0) + ";fls=" + (optFlash ? 1 : 0)
-       + ";low=" + (optLowFx ? 1 : 0) + ";hit=" + (optHitbox ? 1 : 0) + ";sks=" + skillSide + ";lng=" + lang + ";";
+       + ";low=" + (optLowFx ? 1 : 0) + ";hit=" + (optHitbox ? 1 : 0) + ";sks=" + skillSide + ";lng=" + lang + ";" + kbEncode();
 }
 
 int kvGet(String s, String key, int def) {
@@ -2681,7 +2700,7 @@ int kvGet(String s, String key, int def) {
   int j = s.indexOf(";", i);
   if (j < 0) j = slen(s);
   int v = int(s.substring(i + slen(pre), j));
-  return (v >= 0 && v <= 100) ? v : def;
+  return (v >= 0 && v <= 1023) ? v : def;
 }
 
 void settingsDecode(String s) {
@@ -2693,10 +2712,11 @@ void settingsDecode(String s) {
   optHitbox = kvGet(s, "hit", 0) == 1;
   skillSide = constrain(kvGet(s, "sks", 0), 0, 1);
   lang = constrain(kvGet(s, "lng", detectLang()), 0, 1);
+  for (int i = 0; i < KB_N; i++) keyBind[i] = kvGet(s, "kb" + i, KB_DEF[i]);
 }
 
 void openSettings() { inSettings = true; setSel = 0; sliderDrag = false; sfx(SF_MENU); }
-void closeSettings() { inSettings = false; sliderDrag = false; saveSettings(); sfx(SF_MENU); }
+void closeSettings() { inKeys = false; inSettings = false; sliderDrag = false; saveSettings(); sfx(SF_MENU); }
 
 void changeSetting(int r, int dir) {
   switch (r) {
@@ -2708,6 +2728,7 @@ void changeSetting(int r, int dir) {
     case 5: optHitbox = !optHitbox; break;
     case 6: skillSide = 1 - skillSide; break;
     case 7: lang = 1 - lang; applyLanguage(); break;
+    case 8: openKeys(); return;
   }
   saveSettings();
   sfx(SF_MENU);
@@ -2717,14 +2738,14 @@ void changeSetting(int r, int dir) {
 void settingsAct(int act) {
   if (act == 0) { setSel = (setSel + SET_N - 1) % SET_N; sfx(SF_MENU); }
   else if (act == 1) { setSel = (setSel + 1) % SET_N; sfx(SF_MENU); }
-  else if (act == 2) { if (setSel < SET_N - 1) changeSetting(setSel, -1); }
-  else if (act == 3) { if (setSel < SET_N - 1) changeSetting(setSel, 1); }
+  else if (act == 2) { if (setSel < 8) changeSetting(setSel, -1); }
+  else if (act == 3) { if (setSel < 8) changeSetting(setSel, 1); }
   else if (act == 4) { if (setSel == SET_N - 1) closeSettings(); else if (setSel != 1) changeSetting(setSel, 1); }
   else if (act == 5) closeSettings();
 }
 
 float topOff() { return (H - 720) * 0.3; }
-float setY(int r) { return 170 + topOff() + r * 44 + (r >= 2 ? 16 : 0) + (r >= 6 ? 16 : 0) + (r >= 8 ? 20 : 0); }
+float setY(int r) { return 170 + topOff() + r * 44 + (r >= 2 ? 16 : 0) + (r >= 6 ? 16 : 0) + (r >= 8 ? 16 : 0) + (r >= 9 ? 16 : 0); }
 
 void setSlider(float px) {
   volPct = constrain(round((px - SLIDER_X0) / 180.0 * 20) * 5, 0, 100);
@@ -2755,6 +2776,7 @@ String settingValue(int r) {
     case 4: return optLowFx ? tr("fxlow") : tr("fxfull");
     case 5: return optHitbox ? tr("hitalways") : tr("hitfocus");
     case 6: return skillSide == 0 ? tr("left") : tr("right");
+    case 8: return ">";
   }
   return lang == 0 ? "ENGLISH" : "BAHASA INDONESIA";
 }
@@ -2819,6 +2841,178 @@ void banner(float y, float h, int c, int a) {
 }
 
 // =============================================================================
+//   KEY BINDINGS  (primary + secondary key per action)
+// =============================================================================
+boolean held(int a) {
+  int k0 = keyBind[a * 2];
+  int k1 = keyBind[a * 2 + 1];
+  return (k0 > 0 && kd[k0]) || (k1 > 0 && kd[k1]);
+}
+boolean isBound(int c, int a) { return c > 0 && (keyBind[a * 2] == c || keyBind[a * 2 + 1] == c); }
+boolean anyBound(int c) {
+  for (int i = 0; i < KB_N; i++) if (c > 0 && keyBind[i] == c) return true;
+  return false;
+}
+boolean isMoveKey(int c) {
+  for (int i = 0; i < 8; i++) if (c > 0 && keyBind[i] == c) return true;
+  return false;
+}
+void readKeys() {
+  kUp = held(0); kDown = held(1); kLeft = held(2); kRight = held(3);
+  kFire = held(4) || mFire; kSkill = held(5); kFocus = held(6);
+}
+
+String keyName(int c) {
+  if (c >= 65 && c <= 90) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ".substring(c - 65, c - 64);
+  if (c >= 48 && c <= 57) return "0123456789".substring(c - 48, c - 47);
+  if (c >= 96 && c <= 105) return "NUM" + (c - 96);
+  switch (c) {
+    case 32: return "SPACE";
+    case 16: return "SHIFT";
+    case 17: return "CTRL";
+    case 18: return "ALT";
+    case 9: return "TAB";
+    case 27: return "ESC";
+    case 46: return "DEL";
+    case 127: return "DEL";
+    case 8: return "BKSP";
+    case 13: return "ENTER";
+    case 10: return "ENTER";
+    case 37: return "LEFT";
+    case 38: return "UP";
+    case 39: return "RIGHT";
+    case 40: return "DOWN";
+    case 186: return ";";
+    case 187: return "=";
+    case 188: return ",";
+    case 189: return "-";
+    case 190: return ".";
+    case 191: return "/";
+    case 192: return "`";
+    case 219: return "[";
+    case 220: return "\\";
+    case 221: return "]";
+    case 222: return "'";
+  }
+  return c > 0 ? "KEY" + c : "-";
+}
+
+// "WASD" for letter keys, "UP/LEFT/DOWN/RIGHT" otherwise (primary keys)
+String moveName() {
+  String[] n = { keyName(keyBind[0]), keyName(keyBind[4]), keyName(keyBind[2]), keyName(keyBind[6]) };
+  boolean one = slen(n[0]) == 1 && slen(n[1]) == 1 && slen(n[2]) == 1 && slen(n[3]) == 1;
+  return one ? n[0] + n[1] + n[2] + n[3] : n[0] + "/" + n[1] + "/" + n[2] + "/" + n[3];
+}
+
+void resetKeys() { for (int i = 0; i < KB_N; i++) keyBind[i] = KB_DEF[i]; sfx(SF_MENU); }
+void openKeys() { inKeys = true; keyWait = false; keyRow = 0; keyCol = 0; sfx(SF_MENU); }
+void closeKeys() { inKeys = false; keyWait = false; saveSettings(); applyLanguage(); sfx(SF_MENU); }
+
+// act: 0 up, 1 down, 2 left, 3 right, 4 confirm, 5 back
+void keysAct(int act) {
+  if (act == 0) { keyRow = (keyRow + 9) % 10; sfx(SF_MENU); }
+  else if (act == 1) { keyRow = (keyRow + 1) % 10; sfx(SF_MENU); }
+  else if ((act == 2 || act == 3) && keyRow < 8) { keyCol = 1 - keyCol; sfx(SF_MENU); }
+  else if (act == 4) {
+    if (keyRow < 8) { keyWait = true; sfx(SF_MENU); }
+    else if (keyRow == 8) resetKeys();
+    else closeKeys();
+  }
+  else if (act == 5) closeKeys();
+}
+
+// the next key press while waiting becomes the binding
+void keyCapture(int c) {
+  int idx = keyRow * 2 + keyCol;
+  int old = keyBind[idx];
+  if (c == 27) { keyWait = false; sfx(SF_MENU); return; }
+  if (c == 77) return;                                          // M is always mute
+  if (c == 46 || c == 127 || c == 8) {                          // Delete / Backspace: clear the slot (the other slot must stay)
+    if (keyBind[keyRow * 2 + 1 - keyCol] > 0) { keyBind[idx] = 0; sfx(SF_MENU); }
+    keyWait = false;
+    return;
+  }
+  for (int i = 0; i < KB_N; i++) {                      // a key already used elsewhere: swap, but never leave an action without a key
+    if (i != idx && keyBind[i] == c && old == 0 && keyBind[i ^ 1] == 0) return;
+  }
+  for (int i = 0; i < KB_N; i++) if (i != idx && keyBind[i] == c) keyBind[i] = old;
+  keyBind[idx] = c;
+  keyWait = false;
+  sfx(SF_MENU);
+}
+
+float keyY(int r) { return 160 + topOff() + r * 42 + (r >= 8 ? 16 : 0); }
+float keyX(int col) { return col == 0 ? 320.0 : 440.0; }
+
+void keysPress(float px, float py) {
+  if (keyWait) { keyWait = false; return; }
+  for (int r = 0; r < 10; r++) {
+    if (!inRect(px, py, 20, keyY(r) - 20, W - 40, 40)) continue;
+    keyRow = r;
+    if (r < 8) { keyCol = px < 380 ? 0 : 1; keyWait = true; sfx(SF_MENU); }
+    else if (r == 8) resetKeys();
+    else closeKeys();
+    return;
+  }
+}
+
+void drawKeys() {
+  dimmer(215);
+  float to = topOff();
+  if (pointerMoved() && !keyWait) for (int r = 0; r < 10; r++) {
+    if (inRect(mx(), my(), 20, keyY(r) - 20, W - 40, 40)) { keyRow = r; if (r < 8) keyCol = mx() < 380 ? 0 : 1; }
+  }
+  txt(tr("controls"), W / 2, 70 + to, 28, C_YELLOW, CENTER);
+  txt(tr("primary"), keyX(0), 122 + to, 10, C_GRAY, CENTER);
+  txt(tr("secondary"), keyX(1), 122 + to, 10, C_GRAY, CENTER);
+  for (int r = 0; r < 8; r++) {
+    float y = keyY(r);
+    boolean sel = (keyRow == r);
+    if (sel) menuBar(y, 36);
+    txt(tr("act" + r), 40, y, 14, sel ? C_WHITE : C_GRAY, LEFT);
+    for (int c = 0; c < 2; c++) {
+      boolean on = sel && keyCol == c;
+      float x = keyX(c);
+      fill(0, 0, 0, 140); rect(x - 52, y - 15, 104, 30);
+      if (on) { fill(C_YELLOW); rect(x - 52, y - 15, 104, 2); rect(x - 52, y + 13, 104, 2); rect(x - 52, y - 15, 2, 30); rect(x + 50, y - 15, 2, 30); }
+      if (on && keyWait) { if (idiv(frameCount, 20) % 2 == 0) txt(tr("presskey"), x, y, 11, C_YELLOW, CENTER); }
+      else txt(keyName(keyBind[r * 2 + c]), x, y, 13, on ? C_YELLOW : (keyBind[r * 2 + c] > 0 ? C_WHITE : C_DGRAY), CENTER);
+    }
+  }
+  if (keyRow == 8) menuBar(keyY(8), 36);
+  txt(tr("reset"), W / 2, keyY(8), 16, keyRow == 8 ? C_YELLOW : C_GRAY, CENTER);
+  if (keyRow == 9) menuBar(keyY(9), 36);
+  txt(tr("back"), W / 2, keyY(9), 20, keyRow == 9 ? C_YELLOW : C_GRAY, CENTER);
+  if (keyWait) txt(tr("keyhint"), W / 2, H - 40, 11, C_GRAY, CENTER);
+}
+
+// =============================================================================
+//   GRAZE  (bullets that pass through the outer ring without touching the core)
+// =============================================================================
+boolean grazeNear(float bx, float by, float bvx, float bvy, float br, float px, float py, float hr) {
+  float ax = bx - bvx;                                   // look at the whole step the bullet just made, so fast bullets cannot skip the ring
+  float ay = by - bvy;
+  float l2 = bvx * bvx + bvy * bvy;
+  float k = 1.0;
+  if (l2 > 0.0001) k = constrain(((px - ax) * bvx + (py - ay) * bvy) / l2, 0.0, 1.0);
+  float d2 = sq(px - (ax + bvx * k)) + sq(py - (ay + bvy * k));
+  return d2 > sq(br + hr) && d2 < sq(br + hr * GRAZE_RING);
+}
+
+// gold sparks, a "+GRAZE" pop-up (not on every single bullet) and a crisp tick
+void grazeFx(float bx, float by) {
+  fxSpark(bx, by, 0, 5);
+  sfx(SF_GRAZE);
+  if (frameCount - lastGrazeFx > 16 && player != null) { fxText(player.x, player.y - 34, "+" + tr("graze"), C_YELLOW); lastGrazeFx = frameCount; }
+}
+
+void drawGrazeRing(float x, float y, float hr) {
+  noFill(); stroke(255, 205, 76, 110); strokeWeight(1);
+  ellipse(round(x), round(y), hr * GRAZE_RING * 2, hr * GRAZE_RING * 2);
+  noStroke();
+}
+
+// =============================================================================
 //   HUD
 // =============================================================================
 float skillBtnX() { return skillSide == 0 ? 52 : W - 52; }
@@ -2838,30 +3032,38 @@ void drawHUD() {
   Player p = player;
   if (p == null) return;
 
-  // ---- top left: ship + extra lives, hull hearts, skill energy, gun level
-  txt(SHIP_NAME[p.type] + "   " + tr("lives") + " " + max(0, p.lives), 14, 16, 12, C_GRAY, LEFT);
+  // ---- top left: ship name x lives, hull hearts, skill key + energy, gun level
+  txt(SHIP_NAME[p.type] + " \u00D7" + max(0, p.lives), 14, 16, 12, C_WHITE, LEFT);
   for (int i = 0; i < p.hpMax; i++) spr(i < p.hp ? imgHeart : imgHeartEmpty, 24 + i * 26, 38);
   boolean ready = p.energy >= 100;
   boolean blink = idiv(frameCount, 6) % 2 == 0;
-  int barX = isTouch() ? 14 : 40;
-  int barW = isTouch() ? 120 : 94;
+  int barX = 14;
+  int barW = 120;
   if (!isTouch()) {                                              // the key that fires the skill
-    fill(0, 0, 0, 120); rect(14, 52, 20, 17);
-    txt("X", 24, 61, 12, ready ? (blink ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
+    String kn = keyName(keyBind[10]);
+    int kw = 10 + slen(kn) * 7;
+    fill(0, 0, 0, 120); rect(14, 52, kw, 17);
+    txt(kn, 14 + kw / 2.0, 61, 12, ready ? (blink ? C_YELLOW : C_WHITE) : C_GRAY, CENTER);
+    barX = 14 + kw + 6;
+    barW = 120 - kw - 6;
   }
   fill(0, 0, 0, 120); rect(barX, 56, barW + 4, 9);
   fill(ready ? (blink ? C_YELLOW : C_WHITE) : C_BLUE); rect(barX + 2, 58, round(barW * constrain(p.energy, 0, 100) / 100.0), 5);
-  txt(tr("gunlv"), 14, 84, 11, C_GRAY, LEFT);
-  for (int i = 0; i < 5; i++) { fill(i < p.wl ? C_YELLOW : C_DGRAY); rect(72 + i * 14, 81, 10, 5); }
+  String gl = tr("gunlv");
+  int gx = 14 + slen(gl) * 7 + 6;
+  txt(gl, 14, 84, 11, C_GRAY, LEFT);
+  for (int i = 0; i < 5; i++) { fill(i < p.wl ? C_YELLOW : C_DGRAY); rect(gx + i * 14, 81, 10, 5); }
 
   // ---- top right: stage, score, coins and combo
   txt(tr("stage") + " " + stage, W - 14, 16, 12, C_YELLOW, RIGHT);
   txt(nf(score, 8), W - 14, 40, 26, C_WHITE, RIGHT);
   txt(tr("hi") + " " + nf(max(hiScore, score), 8), W - 14, 62, 11, C_GRAY, RIGHT);
-  txt(tr("coins") + " " + coins, W - 14, 80, 12, C_YELLOW, RIGHT);
+  String cs = "\u00D7" + coins;
+  txt(cs, W - 14, 80, 12, C_YELLOW, RIGHT);
+  spr(imgCoinIcon, W - 14 - slen(cs) * 7 - 16, 80);
   if (combo > 1) {
     int m = mult();
-    txt(tr("combo") + " " + combo + "  x" + m, W - 14, 98, 12, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
+    txt(tr("combo") + " " + combo + "  \u00D7" + m, W - 14, 98, 12, m >= 8 ? C_ORANGE : (m >= 4 ? C_YELLOW : C_WHITE), RIGHT);
     fill(0, 0, 0, 120); rect(W - 144, 106, 130, 5);
     fill(C_ORANGE); rect(W - 143, 107, round(128 * comboT / 150.0), 3);
   }
@@ -2879,7 +3081,7 @@ void drawHUD() {
   int n = (p.shieldHits > 0 ? 1 : 0) + (p.spikyT > 0 ? 1 : 0) + (p.rapidT > 0 ? 1 : 0) + (p.helperT > 0 ? 1 : 0) + (p.invincT > 0 ? 1 : 0);
   if (n > 0) {
     int sx = W / 2 - n * 19 + 19;
-    sx = statusIcon(sx, P_SHIELD, p.shieldHits > 0 ? 1.0 : 0, p.shieldHits > 1 ? "x" + p.shieldHits : "");
+    sx = statusIcon(sx, P_SHIELD, p.shieldHits > 0 ? 1.0 : 0, p.shieldHits > 1 ? "\u00D7" + p.shieldHits : "");
     sx = statusIcon(sx, P_SPIKY, p.spikyT / 660.0, "");
     sx = statusIcon(sx, P_RAPID, p.rapidT / 900.0, "");
     sx = statusIcon(sx, P_HELPER, p.helperT / 1800.0, "");
@@ -3001,7 +3203,7 @@ void drawPauseOverlay() {
   dimmer(160);
   if (pointerMoved()) for (int i = 0; i < 3; i++) if (inRect(mx(), my(), 0, pauseY(i) - 26, W, 52)) pauseSel = i;
   txt(tr("paused"), W / 2, H / 2 - 110, 40, C_YELLOW, CENTER);
-  if (!isTouch()) txt(tr("hint_pause"), W / 2, H - 40, 11, C_GRAY, CENTER);
+  if (!isTouch()) txt(moveName() + " " + tr("hint_move") + " - " + keyName(keyBind[8]) + " " + tr("hint_fire") + " - " + keyName(keyBind[10]) + " " + tr("hint_skill") + " - " + keyName(keyBind[12]) + " " + tr("hint_focus"), W / 2, H - 40, 11, C_GRAY, CENTER);
   String[] lab = { tr("resume"), tr("settings"), tr("quit") };
   for (int i = 0; i < 3; i++) {
     if (pauseSel == i) menuBar(pauseY(i), 46);
@@ -3028,10 +3230,11 @@ void pauseClick(float px, float py) {
 //   SETTINGS SCREEN
 // =============================================================================
 void drawSettings() {
+  if (inKeys) { drawKeys(); return; }
   dimmer(200);
   if (pointerMoved() && !sliderDrag) for (int r = 0; r < SET_N; r++) if (inRect(mx(), my(), 30, setY(r) - 22, W - 60, 44)) setSel = r;
   txt(tr("settings"), W / 2, 90 + topOff(), 30, C_YELLOW, CENTER);
-  String[] lab = { tr("set_sfx"), tr("set_vol"), tr("set_shake"), tr("set_flash"), tr("set_fx"), tr("set_hit"), tr("set_skill"), tr("set_lang") };
+  String[] lab = { tr("set_sfx"), tr("set_vol"), tr("set_shake"), tr("set_flash"), tr("set_fx"), tr("set_hit"), tr("set_skill"), tr("set_lang"), tr("set_keys") };
   for (int r = 0; r < SET_N - 1; r++) {
     float y = setY(r);
     boolean sel = (setSel == r);
