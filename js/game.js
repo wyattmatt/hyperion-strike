@@ -4133,6 +4133,8 @@ function applyLanguage() {
 
 function unlockAudio() {
   try {
+    // iOS: without this the ring/silent switch mutes all game sound
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -4148,7 +4150,7 @@ function unlockAudio() {
         sfxBuf.push(buf);
       }
     }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx.state !== 'running') audioCtx.resume();   // 'suspended', or 'interrupted' on iOS
   } catch (e) {
     audioCtx = null; sfxBuf = null;
   }
@@ -4344,6 +4346,8 @@ function initInput() {
   canvasEl.addEventListener('pointermove', onPointerMove);
   canvasEl.addEventListener('pointerup', onPointerUp);
   canvasEl.addEventListener('pointercancel', onPointerUp);
+  // a finger touching down does not count as a user gesture for audio (iOS Safari), lifting it does
+  for (const ev of ['touchend', 'pointerup', 'click']) window.addEventListener(ev, unlockAudio, true);
   window.addEventListener('blur', focusLost);
   document.addEventListener('visibilitychange', () => { if (document.hidden) focusLost(); });
   window.addEventListener('resize', fitCanvas);
